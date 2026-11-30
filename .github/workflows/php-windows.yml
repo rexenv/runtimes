@@ -151,16 +151,16 @@ jobs:
             for d in $(cd work/new && ls *.dll | tr 'A-Z' 'a-z'); do
               case "$d" in
                 php7*.dll|php8*.dll) ;;
-                glib-2.dll|gmodule-2.dll) ls "$L" | grep -q '^glib-' ;;
-                icu*.dll)                 ls "$L" | grep -q '^icu-' ;;
-                libcrypto-*.dll|libssl-*.dll) ls "$L" | grep -q '^openssl-' ;;
-                libenchant*.dll)          ls "$L" | grep -q '^libenchant' ;;
-                libpq.dll)                ls "$L" | grep -q '^libpq-' ;;
-                libsasl.dll)              ls "$L" | grep -q '^libsasl-' ;;
-                libsodium.dll)            ls "$L" | grep -q '^libsodium-' ;;
+                glib-2.dll|gmodule-2.dll) compgen -G "$L/glib-*" >/dev/null ;;
+                icu*.dll)                 compgen -G "$L/icu-*" >/dev/null ;;
+                libcrypto-*.dll|libssl-*.dll) compgen -G "$L/openssl-*" >/dev/null ;;
+                libenchant*.dll)          compgen -G "$L/libenchant*" >/dev/null ;;
+                libpq.dll)                compgen -G "$L/libpq-*" >/dev/null ;;
+                libsasl.dll)              compgen -G "$L/libsasl-*" >/dev/null ;;
+                libsodium.dll)            compgen -G "$L/libsodium-*" >/dev/null ;;
                 libsqlite3.dll)           ;;  # public domain, said in the README below
-                libssh2.dll)              ls "$L" | grep -q '^libssh2-' ;;
-                nghttp2.dll)              ls "$L" | grep -q '^nghttp2-' ;;
+                libssh2.dll)              compgen -G "$L/libssh2-*" >/dev/null ;;
+                nghttp2.dll)              compgen -G "$L/nghttp2-*" >/dev/null ;;
                 *) echo "::error::$Z: $d has no licence text in scripts/php-windows-licenses.txt"; exit 1 ;;
               esac || { echo "::error::$Z: no licence text for $d"; exit 1; }
             done
@@ -272,7 +272,11 @@ jobs:
           done <<< "$SET"
           while read -r V TAG TS DLL SUM; do
             [ -n "$V" ] || continue
-            tar -tzf "out/licenses-php-${V}-windows.tar.gz" | grep -qx licenses/PHP-LICENSE.txt \
+            # Listed into a variable first: `tar | grep -q` under pipefail fails when
+            # grep exits at its match and tar dies writing ("tar: stdout: write error")
+            # — which refused the first build 4 publish over a file that was there.
+            LISTING="$(tar -tzf "out/licenses-php-${V}-windows.tar.gz")"
+            grep -qx licenses/PHP-LICENSE.txt <<< "$LISTING" \
               || { echo "::error::licenses-php-${V}-windows.tar.gz has no licenses/PHP-LICENSE.txt"; exit 1; }
           done <<< "$SET"
           cd out && sha256sum *.zip *.tar.gz > SHA256SUMS && cat SHA256SUMS
