@@ -23,6 +23,15 @@ name: Mirror Windows PHP 7.4/8.0/8.1 (security backports)
 # compares the publisher's live bytes with SET below and with rexenv's pins every
 # day, so the next in-place rebuild is an issue here, not a user's failed install.
 #
+# Build 3 mirrors the 19 Nov 2026 rebuild — the publisher's builds of the
+# backports carrying php.net's 19 Nov security release (the twelve advisories of
+# 8.2.36; CVE-2026-129538 is php-cgi's PATH_INFO underflow, and php-cgi IS
+# rexenv's Windows pool). The daily check opened issue #61 the same day; rexenv
+# 0.9.8's pins have failed those three minors since. From build 3 on rexenv
+# DOWNLOADS THIS MIRROR (`php_windows_url`), so the next in-place rebuild at the
+# publisher changes nothing for an installed app — it is an issue here and a
+# decision to mirror, never a user's checksum error.
+#
 #   1. each zip is the bytes chosen (sha256 pinned below);
 #   2. its PHP DLL EXPORTS `zend_mm_safe_error_ex` — the ZEND_API function the
 #      backport adds; php.net's own 7.4.33/8.0.30/8.1.34 zips do not export it
@@ -53,11 +62,11 @@ permissions:
 env:
   SRC: https://github.com/shivammathur/php-builder-windows/releases/download
   PHPNET: https://downloads.php.net/~windows/releases/archives
-  # version  builder-tag  toolset  dll   sha256 (nts x64 zip, 25 Oct 2026 rebuild — rexenv's pins)
+  # version  builder-tag  toolset  dll   sha256 (nts x64 zip, 19 Nov 2026 rebuild — hashed 30 Nov 2026)
   SET: |
-    7.4.33 php7.4 vc15 php7 b57eb4c0b9280a28edab196784509770729c7cc068046a6d26311a74f3b5162b
-    8.0.30 php8.0 vs16 php8 47b17c933e16775ef43489b9f21d1f592c806c284ecf81057ad3bb4d59e114d9
-    8.1.34 php8.1 vs16 php8 6fcfeb119d026a194241d3d8e809e00a8388e74ac0c791f72d3239dc42bb58a1
+    7.4.33 php7.4 vc15 php7 d83bbf431b53aa0f5772cce32474ffd64fcff6d2684f4b091f27f052d417bd9a
+    8.0.30 php8.0 vs16 php8 27d67eff868646ff37e3329383cb31c70fa612f99f7354d7e43cc2f629074b6f
+    8.1.34 php8.1 vs16 php8 cc45782163d3b101353f3026edcd25de4d816fcd7862f53362e9c0906a13eeb5
   # Files php.net's zip has and these do not. Both are Oracle client bindings that
   # need Oracle's Instant Client DLLs beside them to load at all; php.net's 8.2/8.3
   # zips of 21 Oct 2026 dropped the same two, and rexenv's ini model never enables
@@ -84,6 +93,11 @@ jobs:
             unzip -p "out/php-${V}-src.zip" Zend/zend_alloc.c > work/alloc.c
             grep -q 'zend_mm_safe_error_ex' work/alloc.c \
               || { echo "::error::php-${V}-src.zip lacks the CVE-2026-109618/109619 fix"; exit 1; }
+            # The 19 Nov 2026 release, by its code: the PATH_INFO guard of
+            # GHSA-5j3f-64r7-f564 (the 25 Oct source has the old line).
+            unzip -p "out/php-${V}-src.zip" sapi/cgi/cgi_main.c > work/cgi.c
+            grep -q 'env_path_info && pilen > slen' work/cgi.c \
+              || { echo "::error::php-${V}-src.zip lacks the 19 Nov 2026 fixes (GHSA-5j3f-64r7-f564)"; exit 1; }
 
             rm -rf work/new work/old && mkdir -p work/new work/old
             unzip -q "out/$Z" -d work/new
@@ -201,4 +215,4 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" out/* \
             --title "PHP 7.4.33 / 8.0.30 / 8.1.34 for Windows x64, security backports (build ${{ inputs.build_number }})" \
-            --notes "Mirror of shivammathur/php-builder-windows' nts x64 builds of 25 Oct 2026 (rebuilt in place over the 21 Oct builds that php-windows-legacy-1 holds; the bytes rexenv pins since 5 Nov 2026), built from shivammathur/php-src-backports (the CVE-2026-109618/109619 fix for these end-of-life minors; php.net publishes no build). Gated in .github/workflows/php-windows.yml: pinned sha256; the PHP DLL exports \`zend_mm_safe_error_ex\`, which php.net's zips of the same versions do not; on Windows, \`php -m\` equals php.net's and memory exhaustion takes the fixed path. Same files as php.net's zips except the Oracle bindings (php_oci8_*.dll, php_pdo_oci.dll), which php.net's own 8.2/8.3 zips also dropped. Sources: \`php-<v>-src.zip\`."
+            --notes "Mirror of shivammathur/php-builder-windows' nts x64 builds of 19 Nov 2026 (rebuilt in place over the 25 Oct builds that php-windows-legacy-2 holds), built from shivammathur/php-src-backports: the CVE-2026-109618/109619 fix and the backport of php.net's 19 Nov 2026 security release for these end-of-life minors (php.net publishes no build). rexenv downloads these files from this release. Gated in .github/workflows/php-windows.yml: pinned sha256; the source zip beside each build carries the PATH_INFO guard of GHSA-5j3f-64r7-f564 (the November fixes add no export, so that one is read from the source the publisher ships with the build, not from the DLL); the PHP DLL exports \`zend_mm_safe_error_ex\`, which php.net's zips of the same versions do not; on Windows, \`php -m\` equals php.net's and memory exhaustion takes the fixed path. Same files as php.net's zips except the Oracle bindings (php_oci8_*.dll, php_pdo_oci.dll), which php.net's own 8.2/8.3 zips also dropped. Sources: \`php-<v>-src.zip\`."
