@@ -27,7 +27,10 @@ name: Mirror Windows PHP 7.4/8.0/8.1 (security backports)
 # backports carrying php.net's 19 Nov security release (the twelve advisories of
 # 8.2.36; CVE-2026-129538 is php-cgi's PATH_INFO underflow, and php-cgi IS
 # rexenv's Windows pool). The daily check opened issue #61 the same day; rexenv
-# 0.9.8's pins have failed those three minors since. From build 3 on rexenv
+# 0.9.8's pins have failed those three minors since. Build 4 is the same bytes
+# plus `licenses-php-<v>-windows.tar.gz` (scripts/php-windows-licenses.txt):
+# build 3 was published without the licence texts the mirror URL depends on, so
+# nothing may download from it. From build 4 on rexenv
 # DOWNLOADS THIS MIRROR (`php_windows_url`), so the next in-place rebuild at the
 # publisher changes nothing for an installed app — it is an issue here and a
 # decision to mirror, never a user's checksum error.
@@ -77,6 +80,7 @@ jobs:
   fetch:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
       - name: Download, check, compare
         run: |
           set -euo pipefail
@@ -117,6 +121,68 @@ jobs:
             for f in $DELIBERATE; do MISSING="$(grep -vxF -- "$f" <<< "$MISSING" || true)"; done
             [ -z "$MISSING" ] || { echo "::error::${Z} lacks files php.net's has:"; echo "$MISSING"; exit 1; }
             echo "php ${V}: sha ok, fix exported, file set = php.net's minus DELIBERATE; added: $(comm -13 work/old.lst work/new.lst | tr '\n' ' ')"
+
+            # The licence texts. rexenv downloads these zips from THIS release, so it
+            # is the distributor of every DLL inside; the zip carries texts only for
+            # php-src's own bundled code. scripts/php-windows-licenses.txt names the
+            # rest, each pinned by sha256. One top-level `licenses/` directory, which
+            # is what rexenv unpacks (`core::binaries::stage_licenses`).
+            MINOR="${V%.*}"
+            L="work/lic-$V/licenses"; rm -rf "work/lic-$V"; mkdir -p "$L"
+            cp work/new/license.txt "$L/PHP-LICENSE.txt"
+            cp work/new/readme-redist-bins.txt "$L/PHP-readme-redist-bins.txt"
+            cp work/new/extras/sbom/php.spdx.json "$L/PHP-sbom.spdx.json"
+            N=0
+            while read -r MINORS NAME SUM URL; do
+              case "$MINORS" in ''|'#'*) continue ;; esac
+              case ",$MINORS," in *",$MINOR,"*) ;; *) continue ;; esac
+              case "$URL" in
+                *'?format=TEXT') curl -fsSL "$URL" | base64 -d > "$L/$NAME.txt" ;;
+                *)               curl -fsSL -o "$L/$NAME.txt" "$URL" ;;
+              esac
+              echo "$SUM  $L/$NAME.txt" | sha256sum -c - >/dev/null \
+                || { echo "::error::licence text $NAME is not the pinned one ($URL)"; exit 1; }
+              N=$((N + 1))
+            done < scripts/php-windows-licenses.txt
+            [ "$N" -ge 30 ] || { echo "::error::only $N licence texts for PHP $V — the table did not match minor $MINOR"; exit 1; }
+            # Every DLL in the zip's root is somebody's library: each must be claimed
+            # by a text, or the build stops and a row is added. (ext/*.dll are PHP's
+            # own; what they link statically is the table's job, not readable here.)
+            for d in $(cd work/new && ls *.dll | tr 'A-Z' 'a-z'); do
+              case "$d" in
+                php7*.dll|php8*.dll) ;;
+                glib-2.dll|gmodule-2.dll) ls "$L" | grep -q '^glib-' ;;
+                icu*.dll)                 ls "$L" | grep -q '^icu-' ;;
+                libcrypto-*.dll|libssl-*.dll) ls "$L" | grep -q '^openssl-' ;;
+                libenchant*.dll)          ls "$L" | grep -q '^libenchant' ;;
+                libpq.dll)                ls "$L" | grep -q '^libpq-' ;;
+                libsasl.dll)              ls "$L" | grep -q '^libsasl-' ;;
+                libsodium.dll)            ls "$L" | grep -q '^libsodium-' ;;
+                libsqlite3.dll)           ;;  # public domain, said in the README below
+                libssh2.dll)              ls "$L" | grep -q '^libssh2-' ;;
+                nghttp2.dll)              ls "$L" | grep -q '^nghttp2-' ;;
+                *) echo "::error::$Z: $d has no licence text in scripts/php-windows-licenses.txt"; exit 1 ;;
+              esac || { echo "::error::$Z: no licence text for $d"; exit 1; }
+            done
+            {
+              echo "PHP $V for Windows x64 (nts), built by shivammathur/php-builder-windows from"
+              echo "shivammathur/php-src-backports and mirrored unmodified by rexenv/runtimes."
+              echo
+              echo "PHP-LICENSE.txt, PHP-readme-redist-bins.txt and PHP-sbom.spdx.json are the zip's own"
+              echo "(license.txt, readme-redist-bins.txt, extras/sbom/php.spdx.json): PHP and the code"
+              echo "bundled in php-src. Every other file is the licence of a library the zip carries as"
+              echo "a DLL or links into an extension DLL, fetched from that library's source at the"
+              echo "version php.net's Windows dependency series names for PHP $MINOR"
+              echo "(scripts/php-windows-licenses.txt in rexenv/runtimes, each pinned by sha256)."
+              echo
+              echo "SQLite (libsqlite3.dll) is in the public domain: https://www.sqlite.org/copyright.html"
+              echo
+              echo "Source: PHP's is php-$V-src.zip in the same release. The LGPL libraries (glib,"
+              echo "enchant, libiconv, libintl, qdbm, mpir) are built by the PHP for Windows project"
+              echo "from https://github.com/winlibs — the repository named after each library."
+            } > "$L/README.txt"
+            tar -czf "out/licenses-php-$V-windows.tar.gz" -C "work/lic-$V" licenses
+            echo "php ${V}: $N licence texts + PHP's own three"
           done <<< "$SET"
           ls -lh out
       - uses: actions/upload-artifact@v7
@@ -200,14 +266,21 @@ jobs:
           set -euo pipefail
           while read -r V TAG TS DLL SUM; do
             [ -n "$V" ] || continue
-            for f in "php-${V}-nts-Win32-${TS}-x64.zip" "php-${V}-src.zip"; do
+            for f in "php-${V}-nts-Win32-${TS}-x64.zip" "php-${V}-src.zip" "licenses-php-${V}-windows.tar.gz"; do
               [ -f "out/$f" ] || { echo "::error::missing $f — refusing to publish a partial set"; exit 1; }
             done
           done <<< "$SET"
-          cd out && sha256sum *.zip > SHA256SUMS && cat SHA256SUMS
+          while read -r V TAG TS DLL SUM; do
+            [ -n "$V" ] || continue
+            tar -tzf "out/licenses-php-${V}-windows.tar.gz" | grep -qx licenses/PHP-LICENSE.txt \
+              || { echo "::error::licenses-php-${V}-windows.tar.gz has no licenses/PHP-LICENSE.txt"; exit 1; }
+          done <<< "$SET"
+          cd out && sha256sum *.zip *.tar.gz > SHA256SUMS && cat SHA256SUMS
       - uses: actions/attest-build-provenance@v4
         with:
-          subject-path: out/*.zip
+          subject-path: |
+            out/*.zip
+            out/*.tar.gz
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -215,4 +288,4 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" out/* \
             --title "PHP 7.4.33 / 8.0.30 / 8.1.34 for Windows x64, security backports (build ${{ inputs.build_number }})" \
-            --notes "Mirror of shivammathur/php-builder-windows' nts x64 builds of 19 Nov 2026 (rebuilt in place over the 25 Oct builds that php-windows-legacy-2 holds), built from shivammathur/php-src-backports: the CVE-2026-109618/109619 fix and the backport of php.net's 19 Nov 2026 security release for these end-of-life minors (php.net publishes no build). rexenv downloads these files from this release. Gated in .github/workflows/php-windows.yml: pinned sha256; the source zip beside each build carries the PATH_INFO guard of GHSA-5j3f-64r7-f564 (the November fixes add no export, so that one is read from the source the publisher ships with the build, not from the DLL); the PHP DLL exports \`zend_mm_safe_error_ex\`, which php.net's zips of the same versions do not; on Windows, \`php -m\` equals php.net's and memory exhaustion takes the fixed path. Same files as php.net's zips except the Oracle bindings (php_oci8_*.dll, php_pdo_oci.dll), which php.net's own 8.2/8.3 zips also dropped. Sources: \`php-<v>-src.zip\`."
+            --notes "Mirror of shivammathur/php-builder-windows' nts x64 builds of 19 Nov 2026 (rebuilt in place over the 25 Oct builds that php-windows-legacy-2 holds), built from shivammathur/php-src-backports: the CVE-2026-109618/109619 fix and the backport of php.net's 19 Nov 2026 security release for these end-of-life minors (php.net publishes no build). rexenv downloads these files from this release. Gated in .github/workflows/php-windows.yml: pinned sha256; the source zip beside each build carries the PATH_INFO guard of GHSA-5j3f-64r7-f564 (the November fixes add no export, so that one is read from the source the publisher ships with the build, not from the DLL); the PHP DLL exports \`zend_mm_safe_error_ex\`, which php.net's zips of the same versions do not; on Windows, \`php -m\` equals php.net's and memory exhaustion takes the fixed path. Same files as php.net's zips except the Oracle bindings (php_oci8_*.dll, php_pdo_oci.dll), which php.net's own 8.2/8.3 zips also dropped. Sources: \`php-<v>-src.zip\`. Licence texts for the libraries inside each zip: \`licenses-php-<v>-windows.tar.gz\` (build 3 was published without them, which is the whole difference from it)."
