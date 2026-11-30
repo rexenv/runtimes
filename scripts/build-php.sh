@@ -158,6 +158,33 @@ case "$PHP_VERSION" in
   *)     CUSTOM_URL_ARGS+=(--custom-url="swoole:$SWOOLE_62") ;;
 esac
 
+# The PECL extensions spc takes from `pecl.php.net/get/<name>` — "whatever PECL
+# serves today" — are pinned for the same reason swoole is, and this one was not a
+# near miss: the first local build of 8.5.13 (30 Nov 2026) came out with
+# `phpversion("redis")` = 6.4.0RC2, a BETA (PECL's own allreleases.xml: 6.4.0RC2
+# `beta`, 6.3.0 `stable`), and opentelemetry 1.5.0 for 1.4.2. Functions, constants,
+# modules and configure flags were identical to php-8x-9's 8.5.12, so every gate
+# passed; one new class (`RedisBlessScanIterator`) is what gave it away. A security
+# patch must not carry a release candidate of something else as a side effect.
+#
+# These are the versions EVERY published 8.x of ours carries, read out of the
+# artifacts (`phpversion()` on 8.0.30, 8.1.34, 8.2.35, 8.3.36, 8.4.27, 8.5.12).
+# Moving one is a deliberate bump with its own build, never the date's.
+PECL="https://pecl.php.net/get"
+CUSTOM_URL_ARGS+=(
+  --custom-url="redis:$PECL/redis-6.3.0.tgz"
+  --custom-url="apcu:$PECL/apcu-5.1.28.tgz"
+  --custom-url="ext-imagick:$PECL/imagick-3.8.1.tgz"
+)
+case "$PHP_VERSION" in
+  8.0.*) ;;  # upstream's bulk 8.0 has no opentelemetry (docs/bulk-modules-8.0.txt)
+  *)     CUSTOM_URL_ARGS+=(--custom-url="opentelemetry:$PECL/opentelemetry-1.4.2.tgz") ;;
+esac
+case "$PHP_VERSION" in
+  8.0.*|8.1.*|8.2.*|8.3.*) ;;  # imap is still bundled in php-src there
+  *)     CUSTOM_URL_ARGS+=(--custom-url="ext-imap:$PECL/imap-1.0.3.tgz") ;;
+esac
+
 # PHP 8.0 needs one more: `ext/libxml/libxml.c:431` writes
 # `int compression ATTRIBUTE_UNUSED)`, and ATTRIBUTE_UNUSED is a libxml2 macro
 # that libxml2 2.12 took out of the public headers (we build against 2.15). PHP
@@ -601,6 +628,18 @@ for e in $REQUIRED_EXTS; do
   echo "$MODS" | grep -qx "$e" || { echo "::error::missing required extension: $e"; exit 1; }
 done
 echo "modules ($(echo "$MODS" | grep -c .)): $(echo "$MODS" | tr '\n' ' ')"
+
+# 2b. The pinned PECL extensions are the versions pinned. A --custom-url that spc
+#     stops honouring (a renamed source, a changed flag) would put "latest" back
+#     without a word, and "latest" is how a beta got in. Only extensions actually
+#     in this build are asked.
+for pair in redis:6.3.0 apcu:5.1.28 imagick:3.8.1 opentelemetry:1.4.2; do
+  e="${pair%%:*}"; want="${pair#*:}"
+  echo "$MODS" | grep -qx "$e" || continue
+  got="$("$BIN/php" -n -r "echo phpversion('$e');")"
+  [ "$got" = "$want" ] || { echo "::error::$e is $got, pinned $want — a PECL pin was not applied"; exit 1; }
+  echo "pinned: $e $got"
+done
 
 # 3. PARITY with the upstream build this replaces. A capability a user had
 #    yesterday and lost today is the whole risk of self-hosting, and it is
