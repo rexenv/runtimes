@@ -1,0 +1,75 @@
+# Licence texts for the third-party code inside the Windows PHP zips that
+# php-windows.yml mirrors — one row per text: minors, name, sha256, URL.
+#
+# Why this exists: served from rexenv/runtimes, rexenv is the DISTRIBUTOR of the
+# OpenSSL, ICU, libpq, glib… DLLs in those zips and of what is linked into the
+# extension DLLs, and the zips carry texts only for php-src's own bundled code
+# (license.txt, readme-redist-bins.txt, extras/sbom). That gap is why the app
+# pinned these three at their publisher until 30 Nov 2026.
+#
+# The library list is php.net's dependency series for each minor
+# (downloads.php.net/~windows/php-sdk/deps/series/packages-<minor>-<toolset>-x64-stable.txt,
+# read 30 Nov 2026) minus apache and fbclient, which are not in the zips. The
+# zips' own DLL names agree with it where a name carries a version (icudt66 / 68 /
+# 70). It is the builder's dependency set as far as that can be read from outside:
+# a row may be a text for a library a given build did not link, never the reverse
+# knowingly. aom 2.0.2 is here because 8.1's php_gd.dll says so (`strings`).
+# sqlite3 is public domain and has no text; the bundle's README says so.
+#
+# Every text is pinned by sha256: the winlibs rows point at a branch, and a text
+# that changes there fails the build instead of changing the bundle. A URL ending
+# in `?format=TEXT` (googlesource) is base64 and is decoded before hashing.
+7.4,8.0,8.1 c-client-2007f 6f086b64ef541c9072aae521ac143b86a62c9ef8dfac770672cd9280f5fed8f4 https://raw.githubusercontent.com/winlibs/imap/master/LICENSE.txt
+7.4,8.0,8.1 freetype-2.9.1 fd056de4196903a676208ef58cfddafc7d583d1f28fa2e44c309cf84a59e62fb https://raw.githubusercontent.com/freetype/freetype/VER-2-9-1/docs/LICENSE.TXT
+7.4,8.0,8.1 freetype-2.9.1-FTL 08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1 https://raw.githubusercontent.com/freetype/freetype/VER-2-9-1/docs/FTL.TXT
+7.4,8.0,8.1 glib-2.53.3 dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551 https://raw.githubusercontent.com/GNOME/glib/2.53.3/COPYING
+7.4 icu-66.1 25e21013a7bc2fad735e28c5278a120e4c7f1c327c8c8b9b4df1751748cddbb2 https://raw.githubusercontent.com/unicode-org/icu/release-66-1/icu4c/LICENSE
+8.0 icu-68.2 7915b19db903070778581ae05d8bf4ea241b34a05deb51ca4f5cbb15ea1cbba3 https://raw.githubusercontent.com/unicode-org/icu/release-68-2/icu4c/LICENSE
+8.1 icu-70.1 861671f8c712aa046f8f5ac89239e6c33821636516c5d0cc8c4e1973085f27a6 https://raw.githubusercontent.com/unicode-org/icu/release-70-1/icu4c/LICENSE
+7.4,8.0,8.1 libargon2-20190702 220f8736a89ff51c92ef3d497f413b48e6cf1df3d6278bc909c6308c78e1718e https://raw.githubusercontent.com/P-H-C/phc-winner-argon2/20190702/LICENSE
+8.1 libavif-0.9.0 e0ba04d4885bf25b03e20c8078e5f4b241bfe6a941d4a9bcc14cab09e2c27e62 https://raw.githubusercontent.com/AOMediaCodec/libavif/v0.9.0/LICENSE
+8.1 aom-2.0.2-LICENSE 4764a286d8b2faeaf42f4418e7d7a28d58fc8fd4d00a3d0a7f44b0a4099de7f2 https://aomedia.googlesource.com/aom/+/refs/tags/v2.0.2/LICENSE?format=TEXT
+8.1 aom-2.0.2-PATENTS f094e0f3b851a25fd80f177c07065214007adf128538c1178c257233b582844f https://aomedia.googlesource.com/aom/+/refs/tags/v2.0.2/PATENTS?format=TEXT
+7.4,8.0,8.1 libbzip2-1.0.8 c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3 https://raw.githubusercontent.com/libarchive/bzip2/bzip2-1.0.8/LICENSE
+7.4 libcurl-7.70.0 db3c4a3b3695a0f317a0c5176acd2f656d18abc45b3ee78e50935a78eb1e132e https://raw.githubusercontent.com/curl/curl/curl-7_70_0/COPYING
+8.0 libcurl-7.76.1 6fd1a1c008b5ef4c4741dd188c3f8af6944c14c25afa881eb064f98fb98358e7 https://raw.githubusercontent.com/curl/curl/curl-7_76_1/COPYING
+8.1 libcurl-8.15.0 e18f1989333b70044b2adfb7dc2f905d0119dbdcac3bc9f4bc9d540e3a29de5b https://raw.githubusercontent.com/curl/curl/curl-8_15_0/COPYING
+7.4 libenchant-1.6.1 d0db934167997c8b8c863af297b3653aa98500bca0a7c05e9c6ec0dabf4f67d4 https://raw.githubusercontent.com/rrthomas/enchant/enchant-1-6-1/COPYING.LIB
+8.0,8.1 libenchant2-2.2.8 32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b https://raw.githubusercontent.com/rrthomas/enchant/v2.2.8/COPYING.LIB
+7.4 libffi-3.2.1 0f4d7a0bfb83c37465d42dc305f124189196cc0cc2cc8d6f8461103682aebbc5 https://raw.githubusercontent.com/libffi/libffi/v3.2.1/LICENSE
+8.0,8.1 libffi-3.3 deaf3a42effb551a5b140fa9afefed183a27f1341c6d1bf430d106a5e6931fc0 https://raw.githubusercontent.com/libffi/libffi/v3.3/LICENSE
+7.4,8.0,8.1 libiconv-1.16 20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95 https://raw.githubusercontent.com/winlibs/libiconv/master/source/COPYING.LIB
+7.4,8.0,8.1 libintl-0.18.3 20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95 https://raw.githubusercontent.com/winlibs/gettext/master/gettext-runtime/intl/COPYING.LIB
+7.4,8.0 libjpeg-9c 75815e3bf6484201a3c3d17a1bbf10f2e8e3237f84df10a2357ea896db2a81d6 https://raw.githubusercontent.com/winlibs/libjpeg/master/README.ijg
+8.1 libjpeg-turbo-2.1.0 7d8683a7f048e715e08b4cada8b7f0d9a6ab8afad88ed09c1143ef764ecbc0f2 https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/2.1.0/LICENSE.md
+7.4,8.0,8.1 liblmdb-0.9.22 310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569 https://raw.githubusercontent.com/LMDB/lmdb/LMDB_0.9.22/libraries/liblmdb/LICENSE
+8.0,8.1 liblzma-5.2.5 bcb02973ef6e87ea73d331b3a80df7748407f17efdb784b61b47e0e610d3bb5c https://raw.githubusercontent.com/tukaani-project/xz/v5.2.5/COPYING
+7.4 libonig-6.9.5 6c7038393e8f30fee16257e713f77e383712f1465d6d25929596746b10b42bd3 https://raw.githubusercontent.com/kkos/oniguruma/v6.9.5/COPYING
+8.0,8.1 libonig-6.9.7.1 70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f https://raw.githubusercontent.com/kkos/oniguruma/v6.9.7.1/COPYING
+7.4,8.0,8.1 libpng-1.6.34 a247c24f82bacf0403fe2f3d5550493a91cdb575fe7036b764bda8cacf3efd9c https://raw.githubusercontent.com/pnggroup/libpng/v1.6.34/LICENSE
+7.4,8.0 libpq-11.4 c4c86d683970b22b9fab53320ee1b3a30ef4e8223122b4fb6be53ea62ecee8b3 https://raw.githubusercontent.com/postgres/postgres/REL_11_4/COPYRIGHT
+8.1 libpq-14.18 e3822c4797fadcab31a3fc73f75c28ac20c73d72b565da91e9974cf9398ef4d2 https://raw.githubusercontent.com/postgres/postgres/REL_14_18/COPYRIGHT
+7.4,8.0,8.1 libqdbm-1.8.78 a190dc9c8043755d90f8b0a75fa66b9e42d4af4c980bf5ddc633f0124db3cee7 https://raw.githubusercontent.com/winlibs/qdbm/master/COPYING
+7.4,8.0,8.1 libsasl-2.1.27 9d6e5d1632140a6c135b251260953650d17d87cd1124f87aaf72192aa4580d4b https://raw.githubusercontent.com/cyrusimap/cyrus-sasl/cyrus-sasl-2.1.27/COPYING
+7.4 libsodium-1.0.17 dea1855c9809f3faf22aa4a1fba20ec8af5a5587f23115012e5b98279cedc4af https://raw.githubusercontent.com/jedisct1/libsodium/1.0.17-RELEASE/LICENSE
+8.0,8.1 libsodium-1.0.18 dea1855c9809f3faf22aa4a1fba20ec8af5a5587f23115012e5b98279cedc4af https://raw.githubusercontent.com/jedisct1/libsodium/1.0.18-RELEASE/LICENSE
+7.4,8.0 libssh2-1.9.0 e15ed284a15e80115467d6d7f030f0d89d8fabbecd78fb6e0f861f0cfc128fd9 https://raw.githubusercontent.com/libssh2/libssh2/libssh2-1.9.0/COPYING
+8.1 libssh2-1.10.0 859e60d760a3446ecaf777339f1eef98c527aea40714384d24b882a83ffdd23a https://raw.githubusercontent.com/libssh2/libssh2/libssh2-1.10.0/COPYING
+7.4,8.0,8.1 libtidy-5.6.0 e7d0be075bc6f0426e382ae715b0f9d45b16e8bf01e216ee29d14184c3ce4643 https://raw.githubusercontent.com/htacg/tidy-html5/5.6.0/README/LICENSE.md
+7.4,8.0 libwebp-1.1.0 5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf https://raw.githubusercontent.com/webmproject/libwebp/v1.1.0/COPYING
+8.1 libwebp-1.3.2 5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf https://raw.githubusercontent.com/webmproject/libwebp/v1.3.2/COPYING
+7.4,8.0 libxml2-2.9.10 c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd https://raw.githubusercontent.com/GNOME/libxml2/v2.9.10/Copyright
+8.1 libxml2-2.9.14 c5c63674f8a83c4d2e385d96d1c670a03cb871ba2927755467017317878574bd https://raw.githubusercontent.com/GNOME/libxml2/v2.9.14/Copyright
+7.4,8.0,8.1 libxpm-3.5.12 a80d706759624a04aa90fd62bc644a360fc3d72e08dcbfb129f167c11ca285de https://raw.githubusercontent.com/winlibs/libxpm/master/COPYING
+7.4 libxslt-1.1.32 7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819 https://raw.githubusercontent.com/GNOME/libxslt/v1.1.32/Copyright
+8.0,8.1 libxslt-1.1.34 7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819 https://raw.githubusercontent.com/GNOME/libxslt/v1.1.34/Copyright
+7.4,8.0,8.1 libzip-1.7.1 af6d9141427cf40b7d1fa6d7f5473b06a7faa9f9b0a2ea588eb6ba7b2e1c8a9e https://raw.githubusercontent.com/nih-at/libzip/v1.7.1/LICENSE
+7.4,8.0,8.1 mpir-3.0.0 9ccf26cfe845e0eb8bb58053e47366e7ab6b697ae010f7650978d4b71b7d1fc1 https://raw.githubusercontent.com/wbhart/mpir/mpir-3.0.0/COPYING.LIB
+7.4,8.0,8.1 mpir-3.0.0-GPL 8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903 https://raw.githubusercontent.com/wbhart/mpir/mpir-3.0.0/COPYING
+7.4,8.0,8.1 net-snmp-5.7.3 2624a3b82b5540b48247dd66927198b8ca9c1af09e9dd66d13a6556ed710ba68 https://raw.githubusercontent.com/net-snmp/net-snmp/v5.7.3/COPYING
+7.4,8.0 nghttp2-1.40.0 6b94f3abc1aabd0c72a7c7d92a77f79dda7c8a0cb3df839a97890b4116a2de2a https://raw.githubusercontent.com/nghttp2/nghttp2/v1.40.0/COPYING
+8.1 nghttp2-1.57.0 6b94f3abc1aabd0c72a7c7d92a77f79dda7c8a0cb3df839a97890b4116a2de2a https://raw.githubusercontent.com/nghttp2/nghttp2/v1.57.0/COPYING
+7.4,8.0,8.1 openldap-2.4.47 310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569 https://raw.githubusercontent.com/openldap/openldap/OPENLDAP_REL_ENG_2_4_47/LICENSE
+7.4,8.0,8.1 openssl-1.1.1w c32913b33252e71190af2066f08115c69bc9fddadf3bf29296e20c835389841c https://raw.githubusercontent.com/openssl/openssl/OpenSSL_1_1_1w/LICENSE
+7.4,8.0,8.1 wineditline-2.205 e1a9520a9b3143ad64adb356c5d2fca6bb09a3ad3950cf1f7213946543582440 https://raw.githubusercontent.com/winlibs/wineditline/master/COPYING
+7.4,8.0,8.1 zlib-1.2.12 fc2c3368901700f0acdeb1d8afeaca5923296768ec6824ecdf627aac396001fd https://raw.githubusercontent.com/madler/zlib/v1.2.12/README
