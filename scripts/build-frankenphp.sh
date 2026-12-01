@@ -30,9 +30,12 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 
 # ─── Pins ────────────────────────────────────────────────────────────────────
-FRANKENPHP_VERSION="1.13.3"
-FRANKENPHP_COMMIT="ae3d5b949d0963111bd895ffdd730e63c120665c"   # tag v1.13.3 (annotated tag dff43029), php/frankenphp
-EXPECT_PHP="8.5.12"
+# 1.13.6 (19 Nov 2026) embeds PHP 8.5.13 — php.net's security release of that day —
+# and Caddy v2.11.9; read off upstream's own arm64 binary on 1 Dec 2026
+# ("FrankenPHP v1.13.6 PHP 8.5.13 Caddy v2.11.9"). Was 1.13.3 / ae3d5b949d09.
+FRANKENPHP_VERSION="1.13.6"
+FRANKENPHP_COMMIT="6775138789d2d0b834b6447cdc3e56b383fd651d"   # tag v1.13.6 (annotated tag fe27d16f), php/frankenphp
+EXPECT_PHP="8.5.13"
 
 # static-php-cli v3. Upstream's script takes the NIGHTLY, which moves daily and has
 # no versioned copies (dl.static-php.dev/v3/spc-bin/ holds `nightly/` only). A tool
@@ -41,7 +44,9 @@ EXPECT_PHP="8.5.12"
 # our URLs once the nightly has moved on. Hashed from a full download, 23 Oct 2026
 # (nightly of 22 Oct 16:53 UTC — upstream's 1.13.x builds used their own day's).
 SPC_URL="https://dl.static-php.dev/v3/spc-bin/nightly/spc-macos-x86_64"
-SPC_SHA256="e0c4daef9e7ff0edc9cc5adddff6ad8a4305a43d4f7bb16e6b1d25a3f5ae39ff"
+# Re-pinned 1 Dec 2026 to the nightly of 30 Nov 16:19 UTC (hashed from a full download);
+# the 22 Oct bytes (e0c4daef…) are in release frankenphp-1.13.3-1.
+SPC_SHA256="ad0b3f6f11f891774f7792d13bcbed0c0e997e6ddc077a357e46b5e449a90536"
 
 # The floor every macOS binary rexenv ships declares, and what upstream's arm64
 # 1.13.x declares (`minos 12.0`, measured).
