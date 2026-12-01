@@ -1,0 +1,85 @@
+# Modules required of our PHP 8.6 build.
+#
+# NOT a listing of an upstream artifact, unlike every other file here: on
+# 1 Dec 2026 static-php.dev's bulk stops at 8.5.8, so there is no bulk 8.6 to
+# read `php -m` from. This is bulk-modules-8.5.txt's list, carried forward as the
+# REQUIREMENT — an 8.6 that lacks something 8.5 had is a loss for whoever moves a
+# site up a minor — MINUS three lines, each measured and each a decision
+# (rexenv's owner, 30 Nov 2026: ship 8.6 without what cannot be built, and say so
+# in the app):
+#
+#   swoole   every release and master carry `#error "require PHP version 8.5 or
+#            earlier"` for >= 8.6 (ext-src/php_swoole_private.h).
+#   apcu     5.1.28, the newest release: `apc.c:48: error: too many arguments to
+#            function call, expected 4, have 5` — an API change; the fix is merged
+#            upstream and 5.1.29 is not released.
+#   redis    6.3.0, the newest stable: `use of undeclared identifier
+#            'php_hash_bin2hex'` and zend_string type errors in redis_session.c;
+#            6.4.0 is at RC2.
+#
+# imagick 3.8.1 is here: it compiles on 8.6 with the removed-macro block
+# (scripts/php86-removed-macros.h) and was run — create, draw, resize, write
+# jpeg/webp/avif/gif, crop — on the first build that carried it (1 Dec 2026).
+# Put a line back the day its extension has a release that builds, and
+# regenerate from the real artifact the day upstream publishes one, and diff.
+bcmath
+bz2
+calendar
+core
+ctype
+curl
+date
+dba
+dom
+event
+exif
+fileinfo
+filter
+ftp
+gd
+gmp
+hash
+iconv
+imagick
+imap
+intl
+json
+lexbor
+libxml
+mbstring
+mysqli
+mysqlnd
+opcache
+openssl
+opentelemetry
+pcntl
+pcre
+pdo
+pdo_mysql
+pgsql
+phar
+posix
+protobuf
+random
+readline
+reflection
+session
+shmop
+simplexml
+soap
+sockets
+sodium
+spl
+sqlite3
+standard
+sysvmsg
+sysvsem
+sysvshm
+tokenizer
+uri
+xml
+xmlreader
+xmlwriter
+xsl
+zip
+zlib
