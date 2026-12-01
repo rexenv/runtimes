@@ -141,17 +141,18 @@ RELEASE_TAG_FOR() {
     # itself 8.1.34, so the VERSION is unchanged and only the bytes move. The
     # manifest cannot move a version the app pins (a pin beats the catalog), so
     # this row only matters together with rexenv's own pin bump to -10.
-    8.1.34) echo "php-8x-10" ;;
+    8.1.34) echo "php-8x-12" ;;   # was -10 until rexenv 0.9.9 pinned the 24 Nov backport rebuild
     # php-8x-11 (24 Oct 2026): 8.0.30, ours for the first time, from
     # shivammathur/php-src-backports @ 190a0202b460 for the same CVEs. Version
     # unchanged, so like 8.1.34 this row only matters with rexenv's pin bump to -11.
-    8.0.30) echo "php-8x-11" ;;
+    8.0.30) echo "php-8x-12" ;;   # was -11, the same way
     # php-8x-12 (1 Dec 2026): php.net's 19 Nov 2026 security release — twelve
     # advisories (GHSA-q23r … GHSA-jm4m), GHSA-5j3f's PATH_INFO guard among them.
     # Each artifact was diffed against the Oct build of its minor. The same release
     # holds rebuilt 8.0.30 and 8.1.34 (the backport heads of 24 Nov); their rows
-    # above stay where they are on purpose: the version is unchanged, a pin beats
-    # the catalog, and rexenv's own pin moves them in its next release.
+    # above moved to it with rexenv 0.9.9 (1 Dec 2026), whose pins are these
+    # builds: the version is unchanged and a pin beats the catalog, so the rows
+    # only keep this table equal to the app's `php_self_hosted_tag`.
     8.2.36) echo "php-8x-12" ;;
     8.3.37) echo "php-8x-12" ;;
     8.4.28) echo "php-8x-12" ;;
@@ -170,8 +171,8 @@ RELEASE_TAG_FOR() {
 # "BUILD IT FIRST" for the Linux document, exactly as the macOS table above.
 LINUX_RELEASE_TAG_FOR() {
   case "$1" in
-    8.0.30) echo "php-8x-linux-2" ;;
-    8.1.34|8.2.35|8.3.36|8.4.27|8.5.12) echo "php-8x-linux-1" ;;
+    8.0.30|8.1.34) echo "php-8x-linux-3" ;;   # the 24 Nov backport rebuilds, pinned by rexenv 0.9.9
+    8.2.35|8.3.36|8.4.27|8.5.12) echo "php-8x-linux-1" ;;
     # php-8x-linux-3 (30 Nov 2026): the 19 Nov 2026 security release.
     8.2.36|8.3.37|8.4.28|8.5.13) echo "php-8x-linux-3" ;;
     # php-8x-linux-4 (1 Dec 2026): the first 8.6, without swoole, apcu and redis.
@@ -243,10 +244,10 @@ PINS=(
   "7.4:7.4.33"   # ours, built here — never on static-php.dev
   "8.0:8.0.30"
   "8.1:8.1.34"
-  "8.2:8.2.35"
-  "8.3:8.3.36"
-  "8.4:8.4.27"
-  "8.5:8.5.12"
+  "8.2:8.2.36"
+  "8.3:8.3.37"
+  "8.4:8.4.28"
+  "8.5:8.5.13"
   "8.6:8.6.0"
 )
 
