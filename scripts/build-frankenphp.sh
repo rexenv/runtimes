@@ -269,7 +269,18 @@ mkdir -p "$GOLIC"
 GOMODS="$(awk -F'\t' -v v="v${FRANKENPHP_VERSION}" '$1=="dep" && $3 ~ /^v/ { if ($2 ~ /^github.com\/dunglas\/frankenphp(\/caddy)?$/) print $2"@"v; else print $2"@"$3 }' "$OUT/build-info-x86_64.txt")"
 while read -r m; do
   [ -n "$m" ] || continue
-  dir="$(cd "$(mktemp -d)" && GOFLAGS=-mod=mod go mod download -json "$m" 2>/dev/null | sed -n 's/.*"Dir": "\(.*\)".*/\1/p')"
+  # A failed download is named, with go's own words, after three tries. Under
+  # `set -o pipefail` it used to end the script inside this substitution with nothing
+  # printed: run 46732617494 died 22 s into this loop and its log does not say on which
+  # module or why (all 175 download from a Linux container).
+  dir=""; err=""
+  for try in 1 2 3; do
+    if json="$(cd "$(mktemp -d)" && GOFLAGS=-mod=mod go mod download -json "$m" 2>&1)"; then
+      dir="$(sed -n 's/.*"Dir": "\(.*\)".*/\1/p' <<<"$json")"; err=""; break
+    fi
+    err="$json"; sleep $((try * 5))
+  done
+  [ -z "$err" ] || { echo "::error::go mod download $m failed three times:"; echo "$err"; exit 1; }
   safe="$(tr '/@' '__' <<<"$m")"
   for f in LICENSE LICENSE.txt LICENSE.md LICENCE COPYING NOTICE LICENSE-APACHE LICENSE-MIT UNLICENSE; do
     if [ -n "$dir" ] && [ -f "$dir/$f" ]; then cp "$dir/$f" "$GOLIC/${safe}.${f}"; continue 2; fi
