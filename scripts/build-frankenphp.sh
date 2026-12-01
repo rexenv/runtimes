@@ -195,8 +195,22 @@ echo "php-server: served PHP ${EXPECT_PHP} with pdo_pgsql"
 BI="$(cat "$OUT/build-info-x86_64.txt")"
 grep -qx "build	vcs.revision=${FRANKENPHP_COMMIT}" <<<"$BI" || { echo "::error::vcs.revision is not $FRANKENPHP_COMMIT"; exit 1; }
 grep -qx 'build	vcs.modified=false' <<<"$BI" || { echo "::error::built from a modified tree (vcs.modified)"; exit 1; }
-grep -qx "dep	github.com/dunglas/frankenphp	v${FRANKENPHP_VERSION}" <<<"$BI" \
-  || { echo "::error::module not labelled v${FRANKENPHP_VERSION}: $(grep 'dunglas/frankenphp	' <<<"$BI")"; exit 1; }
+# The module's LABEL is not provenance. xcaddy requires the newest release on the module
+# proxy and then replaces it with the local tree, so the label is whatever upstream had
+# released by build time: run 46656979790 built the pinned v1.13.6 commit and read
+# `dep github.com/dunglas/frankenphp v1.14.0` (out since 21 Nov 2026) — with all 175
+# module versions equal to upstream's own 1.13.6 asset. What says which code was built
+# is the replacement beside it, and vcs.revision above. So: both frankenphp modules
+# must be replaced by THIS checkout, and a label that is not the pinned release is
+# printed, not refused.
+for mod in "github.com/dunglas/frankenphp:$WORK" "github.com/dunglas/frankenphp/caddy:$WORK/caddy"; do
+  name="${mod%%:*}"; dir="${mod#*:}"
+  REPL="$(awk -F'\t' -v m="$name" '$1=="dep" && $2==m {getline n; print n}' <<<"$BI")"
+  [ "$(awk -F'\t' '{print $1"|"$2"|"$3}' <<<"$REPL")" = "=>|${dir}|(devel)" ] \
+    || { echo "::error::$name is not replaced by the pinned checkout ($dir): '$REPL'"; exit 1; }
+  LABEL="$(awk -F'\t' -v m="$name" '$1=="dep" && $2==m {print $3}' <<<"$BI")"
+  [ "$LABEL" = "v${FRANKENPHP_VERSION}" ] || echo "note: $name is labelled $LABEL (the newest release when this was built); the code is the pinned v${FRANKENPHP_VERSION} checkout"
+done
 echo "extensions: $(grep -c . "$OUT/extensions-x86_64.txt") · functions: $(grep -c . "$OUT/functions-x86_64.txt")"
 
 # ─── Licences ────────────────────────────────────────────────────────────────
@@ -230,7 +244,9 @@ done
 command -v go >/dev/null || { echo "::error::Go is needed to collect the Go modules' licences"; exit 1; }
 GOLIC="$LIC/go"
 mkdir -p "$GOLIC"
-GOMODS="$(awk -F'\t' '$1=="dep" && $3 ~ /^v/ {print $2"@"$3}' "$OUT/build-info-x86_64.txt")"
+# The two frankenphp modules are taken at the PINNED release, whatever their label says
+# (see gate 5): the licence that ships is the one of the code that was built.
+GOMODS="$(awk -F'\t' -v v="v${FRANKENPHP_VERSION}" '$1=="dep" && $3 ~ /^v/ { if ($2 ~ /^github.com\/dunglas\/frankenphp(\/caddy)?$/) print $2"@"v; else print $2"@"$3 }' "$OUT/build-info-x86_64.txt")"
 while read -r m; do
   [ -n "$m" ] || continue
   dir="$(cd "$(mktemp -d)" && GOFLAGS=-mod=mod go mod download -json "$m" 2>/dev/null | sed -n 's/.*"Dir": "\(.*\)".*/\1/p')"
