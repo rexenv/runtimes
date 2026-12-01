@@ -1,14 +1,14 @@
 {
-  "serial": 15,
-  "generatedAt": "2026-11-15T13:20:02Z",
+  "serial": 16,
+  "generatedAt": "2026-12-01T13:39:21Z",
   "release": {
-    "version": "0.9.8",
-    "url": "https://github.com/rexenv/rexenv/releases/download/v0.9.8/rexenv_0.9.8_amd64.AppImage",
-    "sha256": "02a4bb68539a8cc628afca0b60e700177aa3a08d857c6af4e5568cb4ed8352e3",
-    "sizeBytes": 93956600,
+    "version": "0.9.9",
+    "url": "https://github.com/rexenv/rexenv/releases/download/v0.9.9/rexenv_0.9.9_amd64.AppImage",
+    "sha256": "b980fa7292c5e64a89315932db46d088f2e8280cee334c20e69e5f664cfe1d8d",
+    "sizeBytes": 94001656,
     "minAppVersion": "",
     "minimumSystemVersion": "",
     "notes": "",
-    "publishedAt": "2026-11-15T13:15:32Z"
+    "publishedAt": "2026-12-01T13:34:44Z"
   }
 }
