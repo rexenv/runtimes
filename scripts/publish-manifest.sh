@@ -146,6 +146,20 @@ RELEASE_TAG_FOR() {
     # shivammathur/php-src-backports @ 190a0202b460 for the same CVEs. Version
     # unchanged, so like 8.1.34 this row only matters with rexenv's pin bump to -11.
     8.0.30) echo "php-8x-11" ;;
+    # php-8x-12 (1 Dec 2026): php.net's 19 Nov 2026 security release — twelve
+    # advisories (GHSA-q23r … GHSA-jm4m), GHSA-5j3f's PATH_INFO guard among them.
+    # Each artifact was diffed against the Oct build of its minor. The same release
+    # holds rebuilt 8.0.30 and 8.1.34 (the backport heads of 24 Nov); their rows
+    # above stay where they are on purpose: the version is unchanged, a pin beats
+    # the catalog, and rexenv's own pin moves them in its next release.
+    8.2.36) echo "php-8x-12" ;;
+    8.3.37) echo "php-8x-12" ;;
+    8.4.28) echo "php-8x-12" ;;
+    8.5.13) echo "php-8x-12" ;;
+    # php-8x-13 (1 Dec 2026): the first 8.6 — built WITHOUT swoole, apcu and redis
+    # (none has a release that compiles on 8.6; docs/bulk-modules-8.6.txt). It is
+    # the app's own pin, so no document carries it until php.net ships 8.6.1.
+    8.6.0)  echo "php-8x-13" ;;
     *)      echo "" ;;
   esac
 }
@@ -158,6 +172,10 @@ LINUX_RELEASE_TAG_FOR() {
   case "$1" in
     8.0.30) echo "php-8x-linux-2" ;;
     8.1.34|8.2.35|8.3.36|8.4.27|8.5.12) echo "php-8x-linux-1" ;;
+    # php-8x-linux-3 (30 Nov 2026): the 19 Nov 2026 security release.
+    8.2.36|8.3.37|8.4.28|8.5.13) echo "php-8x-linux-3" ;;
+    # php-8x-linux-4 (1 Dec 2026): the first 8.6, without swoole, apcu and redis.
+    8.6.0) echo "php-8x-linux-4" ;;
     *) echo "" ;;
   esac
 }
@@ -170,7 +188,9 @@ WINDOWS_TOOLSET_FOR() {
   case "$1" in
     7.*) echo "vc15" ;;
     8.0.*|8.1.*|8.2.*|8.3.*) echo "vs16" ;;
-    *) echo "vs17" ;;
+    8.4.*|8.5.*) echo "vs17" ;;
+    # 8.6 on: Visual Studio 2026. Measured on php.net's 8.6.0 zip (30 Nov 2026).
+    *) echo "vs18" ;;
   esac
 }
 
@@ -227,6 +247,7 @@ PINS=(
   "8.3:8.3.36"
   "8.4:8.4.27"
   "8.5:8.5.12"
+  "8.6:8.6.0"
 )
 
 DRY=0
