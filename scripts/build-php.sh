@@ -322,6 +322,18 @@ LIBS="freetype,libjpeg,libwebp,libavif,libpng,zlib,bzip2,gmp,libxslt,libedit,ima
 # has neither, and upstream's macOS build sets neither.
 [ "$OS_NAME" = linux ] && LIBS="$LIBS,liburing,libacl"
 
+# A build without swoole (8.6 on 30 Nov 2026: every swoole release refuses it) has
+# to name nghttp2 itself. curl is built against nghttp2 below, on purpose, and until
+# now swoole's own dependency on nghttp2 was what put `-lnghttp2` on PHP's link
+# line; without it sapi/cli/php failed to link — 46 undefined `_nghttp2_*` symbols
+# out of libcurl.a(http2.c.o), measured on the first 8.6 build that got that far.
+# And a build without imagick has no caller for ImageMagick.
+# brotli is the same story one build later: five undefined `_BrotliDecoder*` out of
+# libcurl.a(content_encoding.c.o). Both are what the libcurl step below builds curl
+# against (`curl,openssl,zlib,brotli,nghttp2,zstd`); the other three are already here.
+case ",$EXTS," in *,swoole,*) ;; *) LIBS="$LIBS,nghttp2,brotli" ;; esac
+case ",$EXTS," in *,imagick,*) ;; *) LIBS="${LIBS/,imagemagick/}" ;; esac
+
 # Extensions the app cannot run without, asserted on the BUILT binary: spc will
 # happily drop one that failed to configure and still produce a working php.
 # `phar` leads the list because rexenv runs WP-CLI and Composer as phars through
@@ -345,6 +357,38 @@ fi
 echo "pre-built deps: $PREBUILT"
 echo "parity reference: $(basename "$PARITY_REF")"
 echo "PHP EXTRA_CFLAGS=${SPC_CMD_VAR_PHP_MAKE_EXTRA_CFLAGS:-<spc default>}"
+
+# ─── PHP 8.6 on spc 2.8.5: no micro patches ──────────────────────────────────
+# spc 2.8.5 knows minors 8.0–8.5 (`$serial` in SourcePatcher::patchMicro). For 8.6
+# `array_search` answers false, the loop starts at index 0, and it applies phpmicro's
+# `cli_checks_80.patch` — the PHP 8.0 one — to 8.6's tree, where it fails
+# (measured 30 Nov 2026: "Patch apply failed … cli_checks_80.patch"). Those patches
+# serve the micro SAPI, which this build never makes (--build-cli --build-fpm).
+case "$PHP_VERSION" in
+  8.6.*) export SPC_MICRO_PATCHES="" ;;
+esac
+
+# ─── PHP 8.6 on spc 2.8.5: `--with-pic` ──────────────────────────────────────
+# spc 2.8.5 appends `--with-pic` to PHP's configure line itself (not through
+# SPC_CMD_PREFIX_PHP_CONFIGURE), and PHP 8.6's configure refuses it: "The Libtool
+# --with-pic/--without-pic configure option is obsolete. Use --enable-pic/
+# --disable-pic instead." (measured 30 Nov 2026). The prefix IS ours to set, so it
+# names a wrapper that swaps the one flag and runs the real configure.
+case "$PHP_VERSION" in
+  8.6.*)
+    CONFIGURE_WRAP="$(pwd)/configure-86.sh"
+    cat > "$CONFIGURE_WRAP" <<'WRAP'
+#!/bin/bash
+args=()
+for a in "$@"; do
+  case "$a" in --with-pic) args+=(--enable-pic) ;; *) args+=("$a") ;; esac
+done
+exec ./configure "${args[@]}"
+WRAP
+    chmod +x "$CONFIGURE_WRAP"
+    export SPC_CMD_PREFIX_PHP_CONFIGURE="$CONFIGURE_WRAP --prefix= --with-valgrind=no --enable-shared=no --enable-static=yes --disable-all --disable-phpdbg"
+    ;;
+esac
 
 # ─── static-php-cli ──────────────────────────────────────────────────────────
 say "static-php-cli $SPC_VERSION"
@@ -444,6 +488,8 @@ case "$PHP_VERSION" in
   # are php.net's own (releases/index.php?json) and equal to our download.
   8.4.28) PHP_SRC_SHA256="0c8ec360e5dd8154f270b2fd50cd44ecc824e6ee39c85f911312b80d4daecd72" ;;
   8.5.13) PHP_SRC_SHA256="607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f" ;;
+  # 8.6.0 (19 Nov 2026): the stub is in the first 8.6 tarball too.
+  8.6.0)  PHP_SRC_SHA256="5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087" ;;
 esac
 case "$PHP_VERSION" in
   8.0.*|8.1.*|8.2.*|8.3.*) ;;
@@ -465,6 +511,11 @@ case "$PHP_VERSION" in
       printf '  removing stub:\n%s\n' "$IMAP_ENTRIES" | sed 's/^/    /'
       rm -rf patched && mkdir patched && tar -C patched -xf php-src.tar.xz
       rm -rf "patched/php-${PHP_VERSION}/ext/imap"
+      case "$PHP_VERSION" in
+        8.6.*)
+          cat "$REPO_ROOT/scripts/php86-removed-macros.h" >> "patched/php-${PHP_VERSION}/main/php.h"
+          echo "  appended scripts/php86-removed-macros.h to main/php.h" ;;
+      esac
       tar -C patched -czf php-src-patched.tar.gz "php-${PHP_VERSION}"
       rm -rf patched php-src.tar.xz
       CUSTOM_URL_ARGS+=(--custom-url="php-src:file://$(pwd)/php-src-patched.tar.gz")
