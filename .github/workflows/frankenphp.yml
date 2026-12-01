@@ -96,9 +96,13 @@ jobs:
           GONE="$(comm -23 mods-theirs mods-ours | tr '\n' ' ')"
           [ -z "$GONE" ] || { echo "::error::Go modules upstream links and this build does not: $GONE"; fail=1; }
           echo "Go modules: theirs $(grep -c . mods-theirs) · ours $(grep -c . mods-ours)"
-          echo "version differences (informational):"
-          diff <(./theirs build-info | awk -F'\t' '$1=="dep"{print $2, $3}' | sort) \
-               <(awk -F'\t' '$1=="dep"{print $2, $3}' ours/build-info-x86_64.txt | sort) || true
+          # A module at another VERSION is another build, not a note: run 46675509505 linked
+          # mercure v1.1.7 where upstream's 1.13.6 has v1.1.6, and 19 versions moved with it.
+          # The two frankenphp modules are left out — their label is the newest release on
+          # the proxy, and build-frankenphp.sh proves them by the replacement instead.
+          DRIFT="$(diff <(./theirs build-info | awk -F'\t' '$1=="dep"{print $2, $3}' | grep -Ev '^github\.com/dunglas/frankenphp(/caddy)? ' | sort) \
+                        <(awk -F'\t' '$1=="dep"{print $2, $3}' ours/build-info-x86_64.txt | grep -Ev '^github\.com/dunglas/frankenphp(/caddy)? ' | sort) || true)"
+          [ -z "$DRIFT" ] || { echo "$DRIFT"; echo "::error::Go module versions differ from upstream's arm64 (above)"; fail=1; }
           exit $fail
 
   publish:

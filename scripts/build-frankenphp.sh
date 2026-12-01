@@ -125,6 +125,26 @@ fi
 # --clobber — never something this repo does to anyone's release, its own included.
 say "build-static.sh"
 unset RELEASE EMBED PHP_VERSION PHP_EXTENSIONS PHP_EXTENSION_LIBS XCADDY_ARGS MIMALLOC DEBUG_SYMBOLS
+# The one input this script does set: the Caddy plugins' VERSIONS. craft.yml names them
+# bare (`--with github.com/dunglas/mercure/caddy`), and xcaddy resolves a bare module to
+# whatever is newest on the proxy that minute. Run 46675509505 (1 Dec 2026) built the
+# pinned v1.13.6 commit hours after mercure v1.1.7 came out and linked that instead of
+# the v1.1.6 upstream's own 1.13.6 asset carries — 19 module versions moved and three
+# modules (gorilla/mux, nlnwa/whatwg-url, unrolled/secure) were gone; the same commit
+# built that morning had matched all 175. The list stays craft.yml's; each version is
+# the one the pinned checkout's caddy/go.mod requires, which is what upstream linked.
+XCADDY_MODULES="$(sed -n 's/^ *SPC_CMD_VAR_FRANKENPHP_XCADDY_MODULES: *"\(.*\)" *$/\1/p' "$WORK/craft.yml")"
+[ -n "$XCADDY_MODULES" ] || { echo "::error::craft.yml names no xcaddy modules (SPC_CMD_VAR_FRANKENPHP_XCADDY_MODULES)"; exit 1; }
+XCADDY_ARGS=""
+for m in $XCADDY_MODULES; do
+  [ "$m" = "--with" ] && continue
+  case "$m" in -*|*@*) echo "::error::unexpected xcaddy argument in craft.yml: $m"; exit 1 ;; esac
+  v="$(awk -v m="$m" '$1==m && $2 ~ /^v/ {print $2; exit}' "$WORK/caddy/go.mod")"
+  [ -n "$v" ] || { echo "::error::caddy/go.mod requires no version of $m"; exit 1; }
+  XCADDY_ARGS="$XCADDY_ARGS --with $m@$v"
+done
+export XCADDY_ARGS="${XCADDY_ARGS# }"
+say "xcaddy modules: $XCADDY_ARGS"
 ( cd "$WORK" && FRANKENPHP_VERSION="$FRANKENPHP_VERSION" OUTPUT_DIR="$WORK/dist" bash ./build-static.sh )
 BIN="$WORK/dist/frankenphp-mac-x86_64"
 [ -x "$BIN" ] || { echo "::error::build-static.sh produced no $BIN"; exit 1; }
