@@ -98,6 +98,28 @@ export PATH="$NM_SHIM:$PATH"
 DIRTY="$(git -C "$WORK" status --porcelain)"
 [ -z "$DIRTY" ] || { echo "::error::the checkout is not clean before the build:"; echo "$DIRTY"; exit 1; }
 
+# ─── Homebrew's headers stay out of the compile ──────────────────────────────
+# On an Intel Mac Homebrew lives in /usr/local, and /usr/local/include is on clang's
+# DEFAULT search path, ahead of spc's buildroot. So a library spc builds from source
+# is compiled against Homebrew's headers of the same library and linked against
+# spc's own archive. That was silent while both were OpenSSL 3. With spc's OpenSSL
+# 4.1 (no ENGINE API) it broke curl: run 46571577222 compiled lib/vtls/openssl.c
+# against /usr/local/include/openssl (3.x, ENGINE declared — the path is in that
+# run's cmake log) and the link failed on _ENGINE_by_id and nine more. Apple
+# silicon never sees this: /opt/homebrew is not a default path.
+# On a runner the directory is moved aside for the build (brew's tools are
+# executables; nothing spc compiles may read a header from there). Anywhere else
+# this script touches nothing outside its work dir, and refuses instead.
+if [ -d /usr/local/include ] && [ -n "$(ls -A /usr/local/include 2>/dev/null)" ]; then
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    say "moving /usr/local/include aside ($(ls /usr/local/include | wc -l | tr -d ' ') entries)"
+    sudo mv /usr/local/include /usr/local/include.rexenv-off
+  elif [ -e /usr/local/include/openssl ]; then
+    echo "::error::/usr/local/include/openssl exists (Homebrew on an Intel Mac): spc's curl would be compiled against it. brew unlink openssl@3 (and any other library spc builds), then re-run."
+    exit 1
+  fi
+fi
+
 # ─── Build: upstream's script, unmodified ────────────────────────────────────
 # RELEASE stays unset: with it, build-static.sh uploads to upstream's release with
 # --clobber — never something this repo does to anyone's release, its own included.
@@ -106,6 +128,16 @@ unset RELEASE EMBED PHP_VERSION PHP_EXTENSIONS PHP_EXTENSION_LIBS XCADDY_ARGS MI
 ( cd "$WORK" && FRANKENPHP_VERSION="$FRANKENPHP_VERSION" OUTPUT_DIR="$WORK/dist" bash ./build-static.sh )
 BIN="$WORK/dist/frankenphp-mac-x86_64"
 [ -x "$BIN" ] || { echo "::error::build-static.sh produced no $BIN"; exit 1; }
+# spc's doctor may `brew install` a tool during the build, and linking a keg recreates
+# /usr/local/include. A library header back in there means part of the build may have
+# read it — say so rather than ship it.
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -d /usr/local/include ]; then
+  BACK="$(ls /usr/local/include 2>/dev/null | tr '\n' ' ')"
+  echo "headers Homebrew linked during the build: ${BACK:-none}"
+  for h in openssl curl nghttp2 nghttp3 ngtcp2 zlib.h brotli zstd.h libxml2 unicode sqlite3.h; do
+    [ ! -e "/usr/local/include/$h" ] || { echo "::error::/usr/local/include/$h came back during the build — a library spc builds may have been compiled against Homebrew's copy"; exit 1; }
+  done
+fi
 # The symbol list the shim exists for. The link passing already proves ld found every
 # entry (a log fragment is an "Undefined symbols" error, run 39921883089); what this
 # rejects is stderr text that happens to name a real symbol — a line with whitespace.
