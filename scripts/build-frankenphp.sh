@@ -30,9 +30,12 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 
 # ─── Pins ────────────────────────────────────────────────────────────────────
-FRANKENPHP_VERSION="1.13.3"
-FRANKENPHP_COMMIT="ae3d5b949d0963111bd895ffdd730e63c120665c"   # tag v1.13.3 (annotated tag dff43029), php/frankenphp
-EXPECT_PHP="8.5.12"
+# 1.13.6 (19 Nov 2026) embeds PHP 8.5.13 — php.net's security release of that day —
+# and Caddy v2.11.9; read off upstream's own arm64 binary on 1 Dec 2026
+# ("FrankenPHP v1.13.6 PHP 8.5.13 Caddy v2.11.9"). Was 1.13.3 / ae3d5b949d09.
+FRANKENPHP_VERSION="1.13.6"
+FRANKENPHP_COMMIT="6775138789d2d0b834b6447cdc3e56b383fd651d"   # tag v1.13.6 (annotated tag fe27d16f), php/frankenphp
+EXPECT_PHP="8.5.13"
 
 # static-php-cli v3. Upstream's script takes the NIGHTLY, which moves daily and has
 # no versioned copies (dl.static-php.dev/v3/spc-bin/ holds `nightly/` only). A tool
@@ -41,7 +44,9 @@ EXPECT_PHP="8.5.12"
 # our URLs once the nightly has moved on. Hashed from a full download, 23 Oct 2026
 # (nightly of 22 Oct 16:53 UTC — upstream's 1.13.x builds used their own day's).
 SPC_URL="https://dl.static-php.dev/v3/spc-bin/nightly/spc-macos-x86_64"
-SPC_SHA256="e0c4daef9e7ff0edc9cc5adddff6ad8a4305a43d4f7bb16e6b1d25a3f5ae39ff"
+# Re-pinned 1 Dec 2026 to the nightly of 30 Nov 16:19 UTC (hashed from a full download);
+# the 22 Oct bytes (e0c4daef…) are in release frankenphp-1.13.3-1.
+SPC_SHA256="ad0b3f6f11f891774f7792d13bcbed0c0e997e6ddc077a357e46b5e449a90536"
 
 # The floor every macOS binary rexenv ships declares, and what upstream's arm64
 # 1.13.x declares (`minos 12.0`, measured).
@@ -93,14 +98,66 @@ export PATH="$NM_SHIM:$PATH"
 DIRTY="$(git -C "$WORK" status --porcelain)"
 [ -z "$DIRTY" ] || { echo "::error::the checkout is not clean before the build:"; echo "$DIRTY"; exit 1; }
 
+# ─── Homebrew's headers stay out of the compile ──────────────────────────────
+# On an Intel Mac Homebrew lives in /usr/local, and /usr/local/include is on clang's
+# DEFAULT search path, ahead of spc's buildroot. So a library spc builds from source
+# is compiled against Homebrew's headers of the same library and linked against
+# spc's own archive. That was silent while both were OpenSSL 3. With spc's OpenSSL
+# 4.1 (no ENGINE API) it broke curl: run 46571577222 compiled lib/vtls/openssl.c
+# against /usr/local/include/openssl (3.x, ENGINE declared — the path is in that
+# run's cmake log) and the link failed on _ENGINE_by_id and nine more. Apple
+# silicon never sees this: /opt/homebrew is not a default path.
+# On a runner the directory is moved aside for the build (brew's tools are
+# executables; nothing spc compiles may read a header from there). Anywhere else
+# this script touches nothing outside its work dir, and refuses instead.
+if [ -d /usr/local/include ] && [ -n "$(ls -A /usr/local/include 2>/dev/null)" ]; then
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    say "moving /usr/local/include aside ($(ls /usr/local/include | wc -l | tr -d ' ') entries)"
+    sudo mv /usr/local/include /usr/local/include.rexenv-off
+  elif [ -e /usr/local/include/openssl ]; then
+    echo "::error::/usr/local/include/openssl exists (Homebrew on an Intel Mac): spc's curl would be compiled against it. brew unlink openssl@3 (and any other library spc builds), then re-run."
+    exit 1
+  fi
+fi
+
 # ─── Build: upstream's script, unmodified ────────────────────────────────────
 # RELEASE stays unset: with it, build-static.sh uploads to upstream's release with
 # --clobber — never something this repo does to anyone's release, its own included.
 say "build-static.sh"
 unset RELEASE EMBED PHP_VERSION PHP_EXTENSIONS PHP_EXTENSION_LIBS XCADDY_ARGS MIMALLOC DEBUG_SYMBOLS
+# The one input this script does set: the Caddy plugins' VERSIONS. craft.yml names them
+# bare (`--with github.com/dunglas/mercure/caddy`), and xcaddy resolves a bare module to
+# whatever is newest on the proxy that minute. Run 46675509505 (1 Dec 2026) built the
+# pinned v1.13.6 commit hours after mercure v1.1.7 came out and linked that instead of
+# the v1.1.6 upstream's own 1.13.6 asset carries — 19 module versions moved and three
+# modules (gorilla/mux, nlnwa/whatwg-url, unrolled/secure) were gone; the same commit
+# built that morning had matched all 175. The list stays craft.yml's; each version is
+# the one the pinned checkout's caddy/go.mod requires, which is what upstream linked.
+XCADDY_MODULES="$(sed -n 's/^ *SPC_CMD_VAR_FRANKENPHP_XCADDY_MODULES: *"\(.*\)" *$/\1/p' "$WORK/craft.yml")"
+[ -n "$XCADDY_MODULES" ] || { echo "::error::craft.yml names no xcaddy modules (SPC_CMD_VAR_FRANKENPHP_XCADDY_MODULES)"; exit 1; }
+XCADDY_ARGS=""
+for m in $XCADDY_MODULES; do
+  [ "$m" = "--with" ] && continue
+  case "$m" in -*|*@*) echo "::error::unexpected xcaddy argument in craft.yml: $m"; exit 1 ;; esac
+  v="$(awk -v m="$m" '$1==m && $2 ~ /^v/ {print $2; exit}' "$WORK/caddy/go.mod")"
+  [ -n "$v" ] || { echo "::error::caddy/go.mod requires no version of $m"; exit 1; }
+  XCADDY_ARGS="$XCADDY_ARGS --with $m@$v"
+done
+export XCADDY_ARGS="${XCADDY_ARGS# }"
+say "xcaddy modules: $XCADDY_ARGS"
 ( cd "$WORK" && FRANKENPHP_VERSION="$FRANKENPHP_VERSION" OUTPUT_DIR="$WORK/dist" bash ./build-static.sh )
 BIN="$WORK/dist/frankenphp-mac-x86_64"
 [ -x "$BIN" ] || { echo "::error::build-static.sh produced no $BIN"; exit 1; }
+# spc's doctor may `brew install` a tool during the build, and linking a keg recreates
+# /usr/local/include. A library header back in there means part of the build may have
+# read it — say so rather than ship it.
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -d /usr/local/include ]; then
+  BACK="$(ls /usr/local/include 2>/dev/null | tr '\n' ' ')"
+  echo "headers Homebrew linked during the build: ${BACK:-none}"
+  for h in openssl curl nghttp2 nghttp3 ngtcp2 zlib.h brotli zstd.h libxml2 unicode sqlite3.h; do
+    [ ! -e "/usr/local/include/$h" ] || { echo "::error::/usr/local/include/$h came back during the build — a library spc builds may have been compiled against Homebrew's copy"; exit 1; }
+  done
+fi
 # The symbol list the shim exists for. The link passing already proves ld found every
 # entry (a log fragment is an "Undefined symbols" error, run 39921883089); what this
 # rejects is stderr text that happens to name a real symbol — a line with whitespace.
@@ -158,8 +215,22 @@ echo "php-server: served PHP ${EXPECT_PHP} with pdo_pgsql"
 BI="$(cat "$OUT/build-info-x86_64.txt")"
 grep -qx "build	vcs.revision=${FRANKENPHP_COMMIT}" <<<"$BI" || { echo "::error::vcs.revision is not $FRANKENPHP_COMMIT"; exit 1; }
 grep -qx 'build	vcs.modified=false' <<<"$BI" || { echo "::error::built from a modified tree (vcs.modified)"; exit 1; }
-grep -qx "dep	github.com/dunglas/frankenphp	v${FRANKENPHP_VERSION}" <<<"$BI" \
-  || { echo "::error::module not labelled v${FRANKENPHP_VERSION}: $(grep 'dunglas/frankenphp	' <<<"$BI")"; exit 1; }
+# The module's LABEL is not provenance. xcaddy requires the newest release on the module
+# proxy and then replaces it with the local tree, so the label is whatever upstream had
+# released by build time: run 46656979790 built the pinned v1.13.6 commit and read
+# `dep github.com/dunglas/frankenphp v1.14.0` (out since 21 Nov 2026) — with all 175
+# module versions equal to upstream's own 1.13.6 asset. What says which code was built
+# is the replacement beside it, and vcs.revision above. So: both frankenphp modules
+# must be replaced by THIS checkout, and a label that is not the pinned release is
+# printed, not refused.
+for mod in "github.com/dunglas/frankenphp:$WORK" "github.com/dunglas/frankenphp/caddy:$WORK/caddy"; do
+  name="${mod%%:*}"; dir="${mod#*:}"
+  REPL="$(awk -F'\t' -v m="$name" '$1=="dep" && $2==m {getline n; print n}' <<<"$BI")"
+  [ "$(awk -F'\t' '{print $1"|"$2"|"$3}' <<<"$REPL")" = "=>|${dir}|(devel)" ] \
+    || { echo "::error::$name is not replaced by the pinned checkout ($dir): '$REPL'"; exit 1; }
+  LABEL="$(awk -F'\t' -v m="$name" '$1=="dep" && $2==m {print $3}' <<<"$BI")"
+  [ "$LABEL" = "v${FRANKENPHP_VERSION}" ] || echo "note: $name is labelled $LABEL (the newest release when this was built); the code is the pinned v${FRANKENPHP_VERSION} checkout"
+done
 echo "extensions: $(grep -c . "$OUT/extensions-x86_64.txt") · functions: $(grep -c . "$OUT/functions-x86_64.txt")"
 
 # ─── Licences ────────────────────────────────────────────────────────────────
@@ -193,10 +264,23 @@ done
 command -v go >/dev/null || { echo "::error::Go is needed to collect the Go modules' licences"; exit 1; }
 GOLIC="$LIC/go"
 mkdir -p "$GOLIC"
-GOMODS="$(awk -F'\t' '$1=="dep" && $3 ~ /^v/ {print $2"@"$3}' "$OUT/build-info-x86_64.txt")"
+# The two frankenphp modules are taken at the PINNED release, whatever their label says
+# (see gate 5): the licence that ships is the one of the code that was built.
+GOMODS="$(awk -F'\t' -v v="v${FRANKENPHP_VERSION}" '$1=="dep" && $3 ~ /^v/ { if ($2 ~ /^github.com\/dunglas\/frankenphp(\/caddy)?$/) print $2"@"v; else print $2"@"$3 }' "$OUT/build-info-x86_64.txt")"
 while read -r m; do
   [ -n "$m" ] || continue
-  dir="$(cd "$(mktemp -d)" && GOFLAGS=-mod=mod go mod download -json "$m" 2>/dev/null | sed -n 's/.*"Dir": "\(.*\)".*/\1/p')"
+  # A failed download is named, with go's own words, after three tries. Under
+  # `set -o pipefail` it used to end the script inside this substitution with nothing
+  # printed: run 46732617494 died 22 s into this loop and its log does not say on which
+  # module or why (all 175 download from a Linux container).
+  dir=""; err=""
+  for try in 1 2 3; do
+    if json="$(cd "$(mktemp -d)" && GOFLAGS=-mod=mod go mod download -json "$m" 2>&1)"; then
+      dir="$(sed -n 's/.*"Dir": "\(.*\)".*/\1/p' <<<"$json")"; err=""; break
+    fi
+    err="$json"; sleep $((try * 5))
+  done
+  [ -z "$err" ] || { echo "::error::go mod download $m failed three times:"; echo "$err"; exit 1; }
   safe="$(tr '/@' '__' <<<"$m")"
   for f in LICENSE LICENSE.txt LICENSE.md LICENCE COPYING NOTICE LICENSE-APACHE LICENSE-MIT UNLICENSE; do
     if [ -n "$dir" ] && [ -f "$dir/$f" ]; then cp "$dir/$f" "$GOLIC/${safe}.${f}"; continue 2; fi

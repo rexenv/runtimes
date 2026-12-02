@@ -27,7 +27,7 @@ on:
       build_number:
         description: "Build number. NEVER reuse one — a re-mirror is the next number."
         required: true
-        default: "1"
+        default: "2"
       publish:
         description: "Publish a release. Off = run the gates only."
         type: boolean
@@ -39,11 +39,11 @@ permissions:
   attestations: write
 
 env:
-  FP_VERSION: "1.13.3"
-  PHP_EMBEDDED: "8.5.12"
-  CADDY_TAG: "v2.11.7"
+  FP_VERSION: "1.13.6"
+  PHP_EMBEDDED: "8.5.13"
+  CADDY_TAG: "v2.11.9"
   ZIP: "frankenphp-windows-x86_64.zip"
-  ZIP_SHA256: "eb6cbfc5a86b04d294d84f39d55fb6ac32826cacf3e6ce55412ed95cce50d9fb"
+  ZIP_SHA256: "076c319a28b37a428b9c757ffa11b98dfc6ede42ec064c61629d279a2a9e5ad9"
 
 jobs:
   fetch:

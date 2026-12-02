@@ -22,12 +22,12 @@ permissions:
   attestations: write
 
 env:
-  FRANKENPHP_VERSION: "1.13.3"
+  FRANKENPHP_VERSION: "1.13.6"
   # Upstream's arm64 asset of the same release — what the x86_64 build is held to.
   # GitHub's own asset digest, equal to a full download and attested by upstream's
-  # static.yaml at refs/tags/v1.13.3 (23 Oct 2026).
-  UPSTREAM_ARM64_URL: "https://github.com/php/frankenphp/releases/download/v1.13.3/frankenphp-mac-arm64"
-  UPSTREAM_ARM64_SHA256: "53f69626e8d7c656dfafdbbf65825b24d0e72ff55e71e520e06b988c8e3ced62"
+  # static.yaml (v1.13.6, the asset as it stood on 1 Dec 2026 — upstream rebuilds it in place).
+  UPSTREAM_ARM64_URL: "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-mac-arm64"
+  UPSTREAM_ARM64_SHA256: "7548cb696349f6831f2a3b06da83fed33f3ba1eba0b202cf9baad3b7eed9253c"
 
 jobs:
   build:
@@ -96,9 +96,13 @@ jobs:
           GONE="$(comm -23 mods-theirs mods-ours | tr '\n' ' ')"
           [ -z "$GONE" ] || { echo "::error::Go modules upstream links and this build does not: $GONE"; fail=1; }
           echo "Go modules: theirs $(grep -c . mods-theirs) · ours $(grep -c . mods-ours)"
-          echo "version differences (informational):"
-          diff <(./theirs build-info | awk -F'\t' '$1=="dep"{print $2, $3}' | sort) \
-               <(awk -F'\t' '$1=="dep"{print $2, $3}' ours/build-info-x86_64.txt | sort) || true
+          # A module at another VERSION is another build, not a note: run 46675509505 linked
+          # mercure v1.1.7 where upstream's 1.13.6 has v1.1.6, and 19 versions moved with it.
+          # The two frankenphp modules are left out — their label is the newest release on
+          # the proxy, and build-frankenphp.sh proves them by the replacement instead.
+          DRIFT="$(diff <(./theirs build-info | awk -F'\t' '$1=="dep"{print $2, $3}' | grep -Ev '^github\.com/dunglas/frankenphp(/caddy)? ' | sort) \
+                        <(awk -F'\t' '$1=="dep"{print $2, $3}' ours/build-info-x86_64.txt | grep -Ev '^github\.com/dunglas/frankenphp(/caddy)? ' | sort) || true)"
+          [ -z "$DRIFT" ] || { echo "$DRIFT"; echo "::error::Go module versions differ from upstream's arm64 (above)"; fail=1; }
           exit $fail
 
   publish:
@@ -165,4 +169,4 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" out/* \
             --title "FrankenPHP ${FRANKENPHP_VERSION} for macOS x86_64 (build ${{ inputs.build_number }})" \
-            --notes "Upstream FrankenPHP v${FRANKENPHP_VERSION} (PHP 8.5.12, the CVE-2026-109618/109619 fix), built from its own build-static.sh at commit ae3d5b94 for the one target upstream stopped publishing (Intel Mac). Held to upstream's arm64 asset of the same release: same version and PHP, no extension, internal function or Go module missing. \`spc-macos-x86_64\` is the pinned static-php-cli v3 nightly it was built with. Licences: \`licenses-frankenphp-${FRANKENPHP_VERSION}-mac-x86_64.tar.gz\`."
+            --notes "Upstream FrankenPHP v${FRANKENPHP_VERSION} (PHP 8.5.13, php.net's 19 Nov 2026 security release), built from its own build-static.sh at commit 67751387 for the one target upstream stopped publishing (Intel Mac). Held to upstream's arm64 asset of the same release: same version and PHP, no extension, internal function or Go module missing. \`spc-macos-x86_64\` is the pinned static-php-cli v3 nightly it was built with. Licences: \`licenses-frankenphp-${FRANKENPHP_VERSION}-mac-x86_64.tar.gz\`."
