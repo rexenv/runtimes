@@ -161,6 +161,19 @@ RELEASE_TAG_FOR() {
     # (none has a release that compiles on 8.6; docs/bulk-modules-8.6.txt). It is
     # the app's own pin, so no document carries it until php.net ships 8.6.1.
     8.6.0)  echo "php-8x-13" ;;
+    # php-8x-14 (20 Dec 2026): php.net's 17 Dec 2026 security release — the
+    # advisories of 8.2.37 (GHSA-8w5p shell escaping, GHSA-588p mysqlnd over-reads,
+    # GHSA-6mvj/q3c8 apache2handler, …). static-php.dev publishes none of these, so
+    # 8.3.38 and 8.6.1 were diffed against our own 8.3.37 / 8.6.0: modules, internal
+    # functions, classes, constants and configure flags identical. The same release
+    # holds 8.0.30 and 8.1.34 rebuilt from the backport heads of 18 Dec; their rows
+    # above stay on -12 until rexenv pins -14 (version unchanged, a pin beats the
+    # catalog).
+    8.2.37) echo "php-8x-14" ;;
+    8.3.38) echo "php-8x-14" ;;
+    8.4.29) echo "php-8x-14" ;;
+    8.5.14) echo "php-8x-14" ;;
+    8.6.1)  echo "php-8x-14" ;;
     *)      echo "" ;;
   esac
 }
@@ -177,6 +190,8 @@ LINUX_RELEASE_TAG_FOR() {
     8.2.36|8.3.37|8.4.28|8.5.13) echo "php-8x-linux-3" ;;
     # php-8x-linux-4 (1 Dec 2026): the first 8.6, without swoole, apcu and redis.
     8.6.0) echo "php-8x-linux-4" ;;
+    # php-8x-linux-5 (20 Dec 2026): the 17 Dec 2026 security release, 8.6.1 with it.
+    8.2.37|8.3.38|8.4.29|8.5.14|8.6.1) echo "php-8x-linux-5" ;;
     *) echo "" ;;
   esac
 }
