@@ -35,6 +35,13 @@ name: Mirror Windows PHP 7.4/8.0/8.1 (security backports)
 # publisher changes nothing for an installed app — it is an issue here and a
 # decision to mirror, never a user's checksum error.
 #
+# Build 5 mirrors the 19 Dec 2026 rebuild: the publisher's builds of the backports
+# carrying php.net's 17 Dec security release (the advisories of 8.2.37 — among them
+# GHSA-8w5p-3fr7-83xp, shell escaping, and GHSA-588p-2r25-9crr, mysqlnd over-reads)
+# plus its own FastCGI padding fix of 18 Dec; php-cgi IS rexenv's Windows pool. The
+# daily check reported it on issue #61 the same day. Installed apps were unaffected
+# (they download build 4), and stay on build 4's bytes until rexenv pins build 5.
+#
 #   1. each zip is the bytes chosen (sha256 pinned below);
 #   2. its PHP DLL EXPORTS `zend_mm_safe_error_ex` — the ZEND_API function the
 #      backport adds; php.net's own 7.4.33/8.0.30/8.1.34 zips do not export it
@@ -65,15 +72,18 @@ permissions:
 env:
   SRC: https://github.com/shivammathur/php-builder-windows/releases/download
   PHPNET: https://downloads.php.net/~windows/releases/archives
-  # version  builder-tag  toolset  dll   sha256 (nts x64 zip, 19 Nov 2026 rebuild — hashed 30 Nov 2026)
+  # version  builder-tag  toolset  dll   sha256 (nts x64 zip, 19 Dec 2026 rebuild — hashed 20 Dec 2026)
+  # Build 4's (19 Nov): d83bbf43…, 27d67eff…, cc457821….
   SET: |
-    7.4.33 php7.4 vc15 php7 d83bbf431b53aa0f5772cce32474ffd64fcff6d2684f4b091f27f052d417bd9a
-    8.0.30 php8.0 vs16 php8 27d67eff868646ff37e3329383cb31c70fa612f99f7354d7e43cc2f629074b6f
-    8.1.34 php8.1 vs16 php8 cc45782163d3b101353f3026edcd25de4d816fcd7862f53362e9c0906a13eeb5
+    7.4.33 php7.4 vc15 php7 ca56f99e316130ee6ce3680bb8c442e5164d9e134be5d6d9d1be446cca87c6c3
+    8.0.30 php8.0 vs16 php8 34feeb166b96938abc367b9869fa3076f3643a07277d0b8605ac6be192debf64
+    8.1.34 php8.1 vs16 php8 c7d9a5f020646475048310fe37933e48cab86e8bc28168f7228a2a42c426d0bb
   # Files php.net's zip has and these do not. Both are Oracle client bindings that
   # need Oracle's Instant Client DLLs beside them to load at all; php.net's 8.2/8.3
   # zips of 21 Oct 2026 dropped the same two, and rexenv's ini model never enables
-  # oci. A DECISION, so a third missing file still fails.
+  # oci. A DECISION, so a third missing file still fails. The 19 Dec 2026 zips carry
+  # all three again (measured 20 Dec), so today this list filters nothing; it stays so
+  # that the next rebuild dropping them again is not a failed mirror.
   DELIBERATE: "ext/php_oci8_12c.dll ext/php_oci8_19.dll ext/php_pdo_oci.dll"
 
 jobs:
@@ -91,17 +101,28 @@ jobs:
             curl -fsSL -o "out/$Z" "$SRC/$TAG/$Z"
             echo "$SUM  out/$Z" | sha256sum -c -
             curl -fsSL -o "out/php-${V}-src.zip" "$SRC/$TAG/php-${V}-src.zip"
-            unzip -p "out/php-${V}-src.zip" main/php_version.h > work/ver.h
+            # Up to the 19 Nov rebuild the source zip held the tree at its root; the 19 Dec
+            # one holds it under php-<version>/ and carries the backport commit as the zip
+            # comment. Either layout, read from the listing (never a pipe into grep -q).
+            SRC_LIST="$(unzip -Z1 "out/php-${V}-src.zip")"
+            if grep -qx -- "php-${V}/main/php_version.h" <<< "$SRC_LIST"; then SP="php-${V}/"; else SP=""; fi
+            echo "php-${V}-src.zip: tree at '${SP:-<root>}', comment: $(unzip -z "out/php-${V}-src.zip" | sed -n 2p)"
+            unzip -p "out/php-${V}-src.zip" "${SP}main/php_version.h" > work/ver.h
             grep -q "#define PHP_VERSION \"${V}\"" work/ver.h \
               || { echo "::error::php-${V}-src.zip is not PHP ${V}"; exit 1; }
-            unzip -p "out/php-${V}-src.zip" Zend/zend_alloc.c > work/alloc.c
+            unzip -p "out/php-${V}-src.zip" "${SP}Zend/zend_alloc.c" > work/alloc.c
             grep -q 'zend_mm_safe_error_ex' work/alloc.c \
               || { echo "::error::php-${V}-src.zip lacks the CVE-2026-109618/109619 fix"; exit 1; }
             # The 19 Nov 2026 release, by its code: the PATH_INFO guard of
             # GHSA-5j3f-64r7-f564 (the 25 Oct source has the old line).
-            unzip -p "out/php-${V}-src.zip" sapi/cgi/cgi_main.c > work/cgi.c
+            unzip -p "out/php-${V}-src.zip" "${SP}sapi/cgi/cgi_main.c" > work/cgi.c
             grep -q 'env_path_info && pilen > slen' work/cgi.c \
               || { echo "::error::php-${V}-src.zip lacks the 19 Nov 2026 fixes (GHSA-5j3f-64r7-f564)"; exit 1; }
+            # The 17 Dec 2026 release, by its code: GHSA-8w5p-3fr7-83xp's multibyte
+            # shell-escaping check (the 19 Nov source has none).
+            unzip -p "out/php-${V}-src.zip" "${SP}ext/standard/exec.c" > work/exec.c
+            grep -q 'php_escape_shell_mb_has_syntax' work/exec.c \
+              || { echo "::error::php-${V}-src.zip lacks the 17 Dec 2026 fixes (GHSA-8w5p-3fr7-83xp)"; exit 1; }
 
             rm -rf work/new work/old && mkdir -p work/new work/old
             unzip -q "out/$Z" -d work/new
@@ -202,9 +223,11 @@ jobs:
             [ -n "$V" ] || continue
             Z="php-${V}-nts-Win32-${TS}-x64.zip"
             rm -rf new old && mkdir new old
-            unzip -q "out/$Z" -d new
+            # 7z, not unzip: windows-latest's Git bash stopped shipping unzip (run
+            # 50591558179, 20 Dec 2026: "unzip: command not found"). 7-Zip is on the image.
+            7z x -y -bso0 -bsp0 -onew "out/$Z"
             curl -fsSL -o old.zip "$PHPNET/$Z"
-            unzip -q old.zip -d old
+            7z x -y -bso0 -bsp0 -oold old.zip
             ./new/php.exe -n -v | head -1 | grep -q "^PHP ${V} " || { echo "::error::$Z is not PHP $V"; exit 1; }
             # Same modules as php.net's build, with every bundled extension loaded.
             # Startup noise is not a module: a warning names the tree's own path (old/

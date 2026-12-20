@@ -10,7 +10,13 @@ name: Check Windows PHP backport bytes
 #
 # Every day this downloads the three zips and compares their sha256 with:
 #   1. the SET in php-windows.yml (what the mirror gates and records), and
-#   2. rexenv's pins on its default branch (what users actually download).
+#   2. rexenv's pins on its default branch.
+# Since rexenv 0.9.9 the app downloads OUR mirror (`php_windows_mirror_tag`), not
+# the publisher, so a publisher rebuild alone breaks no install: it is a decision to
+# re-mirror. Users fail only when the app's pin differs from the bytes at the mirror
+# tag the app names, and that is hashed here too. (Until 20 Dec 2026 the issue said
+# "users fail this download" for every publisher rebuild, which stopped being true
+# with build 4.)
 # Any mismatch opens (or updates) ONE issue labelled `php-windows-bytes`. It
 # changes nothing and holds no secret: re-pinning is a rexenv change plus a
 # release, and re-mirroring is `php-windows.yml` with the next build number.
@@ -32,6 +38,7 @@ concurrency:
 env:
   SRC: https://github.com/shivammathur/php-builder-windows/releases/download
   APP_PINS: https://raw.githubusercontent.com/rexenv/rexenv/master/src-tauri/src/core/binaries.rs
+  MIRROR: https://github.com/rexenv/runtimes/releases/download
 
 jobs:
   check:
@@ -55,6 +62,11 @@ jobs:
           # strings elsewhere in the file.
           awk '/^fn php_windows_sha256\(/{on=1} on{print} on && /^}/{exit}' app.rs > win.rs
           [ -s win.rs ] || { echo "::error::rexenv's binaries.rs no longer has fn php_windows_sha256 — repoint APP_PINS"; exit 1; }
+          # The mirror release the app downloads these three from.
+          awk '/^fn php_windows_mirror_tag\(/{on=1} on{print} on && /^}/{exit}' app.rs > tag.rs
+          MTAG="$(grep -oE 'php-windows-legacy-[0-9]+' tag.rs | head -1 || true)"
+          [ -n "$MTAG" ] || { echo "::error::rexenv's binaries.rs no longer names a php-windows-legacy-N tag in fn php_windows_mirror_tag — repoint the parser"; exit 1; }
+          echo "rexenv downloads from $MTAG"
 
           : > report.md
           while read -r V TAG TS DLL SUM; do
@@ -62,13 +74,15 @@ jobs:
             LIVE="$(curl -fsSL "$SRC/$TAG/$Z" | sha256sum | cut -d' ' -f1)"
             APP="$(grep -oE "\"${V//./\\.}\" => Some\(\"[0-9a-f]{64}\"\)" win.rs | grep -oE '[0-9a-f]{64}' | head -1 || true)"
             [ -n "$APP" ] || { echo "::error::no Windows pin for ${V} found in rexenv's binaries.rs"; exit 1; }
-            echo "${V}: live=${LIVE} mirror=${SUM} app=${APP}"
-            if [ "$LIVE" != "$APP" ] || [ "$LIVE" != "$SUM" ]; then
+            SERVED="$(curl -fsSL "$MIRROR/$MTAG/$Z" | sha256sum | cut -d' ' -f1)"
+            echo "${V}: live=${LIVE} set=${SUM} app=${APP} ${MTAG}=${SERVED}"
+            if [ "$LIVE" != "$APP" ] || [ "$LIVE" != "$SUM" ] || [ "$APP" != "$SERVED" ]; then
               {
                 echo "- \`${Z}\` (\`${TAG}\`)"
                 echo "  - publisher now serves: \`${LIVE}\`"
-                echo "  - rexenv pins: \`${APP}\`$([ "$LIVE" = "$APP" ] && echo ' (matches)' || echo ' — **users fail this download**')"
-                echo "  - php-windows.yml SET: \`${SUM}\`$([ "$LIVE" = "$SUM" ] && echo ' (matches)' || echo ' (mirror out of date)')"
+                echo "  - php-windows.yml SET: \`${SUM}\`$([ "$LIVE" = "$SUM" ] && echo ' (matches)' || echo ' (mirror out of date: the next build mirrors it)')"
+                echo "  - rexenv pins: \`${APP}\`$([ "$LIVE" = "$APP" ] && echo ' (matches)' || echo ' (older bytes than the publisher'"'"'s)')"
+                echo "  - \`${MTAG}\`, which rexenv downloads, serves: \`${SERVED}\`$([ "$APP" = "$SERVED" ] && echo ' (equals the pin: installs work)' || echo ' — **users fail this download**')"
               } >> report.md
             fi
           done <<< "$SET"
@@ -90,7 +104,7 @@ jobs:
           BODY="$(printf '%s\n%s\n\n%s\n\n%s\n' "$MARKER" \
             "shivammathur/php-builder-windows replaced a Windows PHP backport zip in place. Checked by \`.github/workflows/check-php-windows.yml\`:" \
             "$(cat report.md)" \
-            "Before re-pinning, re-measure the new bytes the way php-windows.yml does (the DLL exports \`zend_mm_safe_error_ex\`; \`php -m\` equals php.net's; memory exhaustion exits 1 without shutdown functions). Then re-pin in rexenv (\`php_windows_sha256\` in src-tauri/src/core/binaries.rs) and ship a release; update SET here and run php-windows.yml with the NEXT build number. Close this issue when both pins match again.")"
+            "Installs fail only on a row that says so; a publisher rebuild alone is a decision to re-mirror, because rexenv downloads the mirror. Before re-pinning, re-measure the new bytes the way php-windows.yml does (the DLL exports \`zend_mm_safe_error_ex\`; \`php -m\` equals php.net's; memory exhaustion exits 1 without shutdown functions). Then re-pin in rexenv (\`php_windows_sha256\` in src-tauri/src/core/binaries.rs) and ship a release; update SET here and run php-windows.yml with the NEXT build number. Close this issue when both pins match again.")"
           NUM="$(gh issue list --repo "$REPO" --label "$LABEL" --state open -L 1 --json number -q '.[0].number // empty')"
           if [ -n "$NUM" ]; then
             if gh issue view "$NUM" --repo "$REPO" --json body -q .body | grep -qF "$MARKER"; then

@@ -81,7 +81,9 @@ export MACOSX_DEPLOYMENT_TARGET="12.0"
 # PostgreSQL used by the connect gate. A real server, because the thing this
 # build exists to fix is invisible to every check that does not open a socket.
 PG_BREW_FORMULA="postgresql@16"
-PG_GATE_PORT="55432"
+# Overridable for a laptop where 55432 is taken (a Docker container held it on
+# 20 Dec 2026 and the gate died on "could not bind" after a full build).
+PG_GATE_PORT="${PG_GATE_PORT:-55432}"
 
 case "$ARCH" in
   aarch64) MAC_ARCH=arm64 ;;
@@ -430,8 +432,15 @@ if [ "${PATCH_INTL_CXX17:-}" = "1" ]; then
   # the twelve advisories of php.net's 8.2.36, each a commit on this branch (titles
   # read 30 Nov 2026; GHSA-5j3f-64r7-f564 is asserted below). 190a0202b460 is what
   # php-8x-11 / php-8x-linux-2 were built from and stays mirrored in those releases.
-  BACKPORT_COMMIT="5d85325de4b739456646af9ac824015bb250b293"
-  BACKPORT_SHA256="03b3915a8a35907eac68dd93013896677fc73c23f70cd538fdbd477098bd3481"
+  #
+  # 27964b7474b6 (branch head, 18 Dec 2026) adds the 17 Dec 2026 security release —
+  # the advisories of php.net's 8.2.37, each a titled commit (read 20 Dec 2026), plus
+  # shivammathur's own mysqlnd/FastCGI/Firebird hardening of 17-18 Dec. The branch was
+  # REBASED: 5d85325de4b7 is no longer its ancestor, so that pin lives on only in
+  # php-8x-12 / php-8x-linux-3, where its tarball is mirrored. Asserted below by the
+  # multibyte shell-escaping fix of GHSA-8w5p-3fr7-83xp.
+  BACKPORT_COMMIT="27964b7474b63884b8c73239feefb6076919c9b8"
+  BACKPORT_SHA256="4a0ab4cd5c71d8717f929781cb96903ded9999ec9d7d719d3dcfd3b70602a2ab"
   say "php-src: 8.0 security backports (${BACKPORT_COMMIT:0:12})"
   curl -fSL -o php-src-backports.tar.gz \
     "https://github.com/shivammathur/php-src-backports/archive/${BACKPORT_COMMIT}.tar.gz"
@@ -446,6 +455,8 @@ if [ "${PATCH_INTL_CXX17:-}" = "1" ]; then
     || { echo "::error::backported source lacks the CVE-2026-109618/109619 fix"; exit 1; }
   grep -q 'env_path_info && pilen > slen' "$SRC_DIR/sapi/cgi/cgi_main.c" \
     || { echo "::error::backported source lacks the 19 Nov 2026 fixes (GHSA-5j3f-64r7-f564)"; exit 1; }
+  grep -q 'php_escape_shell_mb_has_syntax' "$SRC_DIR/ext/standard/exec.c" \
+    || { echo "::error::backported source lacks the 17 Dec 2026 fixes (GHSA-8w5p-3fr7-83xp)"; exit 1; }
   mkdir -p "$OUT"
   cp php-src-backports.tar.gz "$OUT/php-src-backports-${BACKPORT_COMMIT:0:12}.tar.gz"
   HITS=0
@@ -490,6 +501,12 @@ case "$PHP_VERSION" in
   8.5.13) PHP_SRC_SHA256="607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f" ;;
   # 8.6.0 (19 Nov 2026): the stub is in the first 8.6 tarball too.
   8.6.0)  PHP_SRC_SHA256="5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087" ;;
+  # 17 Dec 2026 security release (the advisories of 8.2.37): the stub is still in all
+  # three tarballs (`tar tJf`, 20 Dec 2026). Digests are php.net's own
+  # (releases/index.php?json) and equal to our download.
+  8.4.29) PHP_SRC_SHA256="f9b561a9990affaf48d0bec376a6b8c15c3324db0eac178b2a90a31bd285db47" ;;
+  8.5.14) PHP_SRC_SHA256="1aa2b57cb65747377cb76c54c21780b6fb5b1906af431f8e2812e5ab3435e17e" ;;
+  8.6.1)  PHP_SRC_SHA256="0f10e14e6ba8727db99623ec63f71db63f7057bb64553b6da5b6332673cb95dd" ;;
 esac
 case "$PHP_VERSION" in
   8.0.*|8.1.*|8.2.*|8.3.*) ;;
@@ -548,21 +565,29 @@ case "$PHP_VERSION" in
     # the twelve advisories of 8.2.36, each a commit on this branch. ae65ef4b9ede is
     # what php-8x-10 / php-8x-linux-1 were built from and stays mirrored there. A
     # third assertion for it: the PATH_INFO guard of GHSA-5j3f-64r7-f564.
-    BACKPORT_COMMIT="585c0ef8e836db7603181762c86bcd330c005abb"
-    BACKPORT_SHA256="7350da0c5a6c0d5b285febc7d6e5e0516e8ae99dc0e6e8cf05b1dcd083b07beb"
+    #
+    # 437c350d6e0b (branch head, 18 Dec 2026) adds the 17 Dec 2026 security release:
+    # the advisories of 8.2.37, each a titled commit (read 20 Dec 2026), plus the
+    # publisher's mysqlnd/FastCGI/Firebird/openssl hardening of 17-18 Dec. The branch
+    # was REBASED, so 585c0ef8e836 survives only as php-8x-12 / php-8x-linux-3's
+    # mirrored tarball. A fourth assertion: GHSA-8w5p-3fr7-83xp's shell-escaping fix.
+    BACKPORT_COMMIT="437c350d6e0bb93eb7aadf69af6c5bd9573ccd95"
+    BACKPORT_SHA256="858f199a76a17515d76f9ebcc8e9326d1cc602974f3cd5a5b3a5269d931f762e"
     say "php-src: 8.1 security backports (${BACKPORT_COMMIT:0:12})"
     curl -fSL -o php-src-backports.tar.gz \
       "https://github.com/shivammathur/php-src-backports/archive/${BACKPORT_COMMIT}.tar.gz"
     echo "$BACKPORT_SHA256  php-src-backports.tar.gz" | shasum -a 256 -c - \
       || { echo "::error::php-src checksum mismatch — refusing to build an unpinned source"; exit 1; }
     BP_DIR="php-src-backports-${BACKPORT_COMMIT}"
-    tar xzf php-src-backports.tar.gz "$BP_DIR/main/php_version.h" "$BP_DIR/Zend/zend_alloc.c" "$BP_DIR/sapi/cgi/cgi_main.c"
+    tar xzf php-src-backports.tar.gz "$BP_DIR/main/php_version.h" "$BP_DIR/Zend/zend_alloc.c" "$BP_DIR/sapi/cgi/cgi_main.c" "$BP_DIR/ext/standard/exec.c"
     grep -q "#define PHP_VERSION \"${PHP_VERSION}\"" "$BP_DIR/main/php_version.h" \
       || { echo "::error::backported source is not PHP ${PHP_VERSION}"; exit 1; }
     grep -q 'zend_mm_safe_error_ex' "$BP_DIR/Zend/zend_alloc.c" \
       || { echo "::error::backported source lacks the CVE-2026-109618/109619 fix"; exit 1; }
     grep -q 'env_path_info && pilen > slen' "$BP_DIR/sapi/cgi/cgi_main.c" \
       || { echo "::error::backported source lacks the 19 Nov 2026 fixes (GHSA-5j3f-64r7-f564)"; exit 1; }
+    grep -q 'php_escape_shell_mb_has_syntax' "$BP_DIR/ext/standard/exec.c" \
+      || { echo "::error::backported source lacks the 17 Dec 2026 fixes (GHSA-8w5p-3fr7-83xp)"; exit 1; }
     rm -rf "$BP_DIR"
     CUSTOM_URL_ARGS+=(--custom-url="php-src:file://$(pwd)/php-src-backports.tar.gz")
     mkdir -p "$OUT"
@@ -619,7 +644,21 @@ if [ "${PATCH_INTL_CXX17:-}" = "1" ]; then
 fi
 
 say "doctor"
-./spc doctor --auto-fix || true
+# Retried, because one fix needs a host that is not always there: on Linux spc
+# downloads musl-1.2.5 from musl.libc.org, which timed out from ubuntu-24.04-arm
+# runners for hours on 20 Dec 2026 (curl 28 after 136 s, then 503) while other
+# runners reached it. doctor stops at the first fix that fails, so the pkg-config
+# fix after it never ran and the build died later on "Cannot find pkg-config".
+# After the last try this goes on exactly as before (`|| true`): the retry only
+# adds tries, it changes nothing for a doctor that succeeds or fails for good.
+for DOCTOR_TRY in 1 2 3 4 5 6; do
+  DOCTOR_OUT="$(./spc doctor --auto-fix 2>&1 || true)"
+  printf '%s\n' "$DOCTOR_OUT"
+  grep -qF -- 'Failed to apply fix!' <<< "$DOCTOR_OUT" || break
+  [ "$DOCTOR_TRY" = 6 ] && { echo "::warning::spc doctor could not apply a fix after 6 tries — going on; the build will name what is missing"; break; }
+  echo "::warning::spc doctor could not apply a fix (try $DOCTOR_TRY of 6) — retrying in 60 s"
+  sleep 60
+done
 
 # spc runs ./configure itself and swallows its output — a failed configure comes
 # back as "Command exited with non-zero code: 1" with the reason in a config.log
