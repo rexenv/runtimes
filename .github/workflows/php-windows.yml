@@ -223,9 +223,11 @@ jobs:
             [ -n "$V" ] || continue
             Z="php-${V}-nts-Win32-${TS}-x64.zip"
             rm -rf new old && mkdir new old
-            unzip -q "out/$Z" -d new
+            # 7z, not unzip: windows-latest's Git bash stopped shipping unzip (run
+            # 50591558179, 20 Dec 2026: "unzip: command not found"). 7-Zip is on the image.
+            7z x -y -bso0 -bsp0 -onew "out/$Z"
             curl -fsSL -o old.zip "$PHPNET/$Z"
-            unzip -q old.zip -d old
+            7z x -y -bso0 -bsp0 -oold old.zip
             ./new/php.exe -n -v | head -1 | grep -q "^PHP ${V} " || { echo "::error::$Z is not PHP $V"; exit 1; }
             # Same modules as php.net's build, with every bundled extension loaded.
             # Startup noise is not a module: a warning names the tree's own path (old/
