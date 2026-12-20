@@ -644,7 +644,21 @@ if [ "${PATCH_INTL_CXX17:-}" = "1" ]; then
 fi
 
 say "doctor"
-./spc doctor --auto-fix || true
+# Retried, because one fix needs a host that is not always there: on Linux spc
+# downloads musl-1.2.5 from musl.libc.org, which timed out from ubuntu-24.04-arm
+# runners for hours on 20 Dec 2026 (curl 28 after 136 s, then 503) while other
+# runners reached it. doctor stops at the first fix that fails, so the pkg-config
+# fix after it never ran and the build died later on "Cannot find pkg-config".
+# After the last try this goes on exactly as before (`|| true`): the retry only
+# adds tries, it changes nothing for a doctor that succeeds or fails for good.
+for DOCTOR_TRY in 1 2 3 4 5 6; do
+  DOCTOR_OUT="$(./spc doctor --auto-fix 2>&1 || true)"
+  printf '%s\n' "$DOCTOR_OUT"
+  grep -qF -- 'Failed to apply fix!' <<< "$DOCTOR_OUT" || break
+  [ "$DOCTOR_TRY" = 6 ] && { echo "::warning::spc doctor could not apply a fix after 6 tries — going on; the build will name what is missing"; break; }
+  echo "::warning::spc doctor could not apply a fix (try $DOCTOR_TRY of 6) — retrying in 60 s"
+  sleep 60
+done
 
 # spc runs ./configure itself and swallows its output — a failed configure comes
 # back as "Command exited with non-zero code: 1" with the reason in a config.log
