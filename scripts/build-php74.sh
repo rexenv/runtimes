@@ -64,9 +64,15 @@ SPC_SHA256_linux_x86_64="523ba4279c54c7a377156c0dd3a36adf92ee64b01e9a7f5e9e2ec08
 # the twelve advisories of php.net's 8.2.36, each a commit on this branch (titles
 # read 30 Nov 2026). 9f3f6763497a is what php-7.4.33-8 was built from and stays
 # mirrored there. Asserted below by the PATH_INFO guard of GHSA-5j3f-64r7-f564.
-SRC_COMMIT="9608f3152844986efc1ce94e9a4a603e252f58de"
+#
+# 16c792ffdee6 (branch head, 18 Dec 2026) adds the 17 Dec 2026 security release:
+# the advisories of php.net's 8.2.37, each a titled commit (read 20 Dec 2026), plus
+# the publisher's mysqlnd/FastCGI/Firebird hardening of 17-18 Dec. The branch was
+# REBASED, so 9608f3152844 is no longer its ancestor and survives as the tarball
+# mirrored in php-7.4.33-9. Asserted below by GHSA-8w5p-3fr7-83xp's shell-escaping fix.
+SRC_COMMIT="16c792ffdee6416b21b9ceea71feb3ea56867647"
 SRC_URL="https://github.com/shivammathur/php-src-backports/archive/${SRC_COMMIT}.tar.gz"
-SRC_SHA256="f2c7d3c82fdf553f8f3c5f0dcaf6334b22a4e0d02f36bce64433cd835ec30978"
+SRC_SHA256="54e333936c57504efa9ebd3eb68c6f6e7b2c45a75488368ceb771bdb6dcbdbd8"
 
 # The oldest macOS these binaries run on. This is **12.0, matching spc's own
 # macOS default and every PHP build rexenv already ships** — measured, not
@@ -245,7 +251,8 @@ echo "${SRC_SHA256}  php-src.tar.gz" | shasum -a 256 -c -
 tar xzf php-src.tar.gz "php-src-backports-${SRC_COMMIT}/ext/openssl/openssl.c" \
   "php-src-backports-${SRC_COMMIT}/main/php_version.h" \
   "php-src-backports-${SRC_COMMIT}/Zend/zend_alloc.c" \
-  "php-src-backports-${SRC_COMMIT}/sapi/cgi/cgi_main.c"
+  "php-src-backports-${SRC_COMMIT}/sapi/cgi/cgi_main.c" \
+  "php-src-backports-${SRC_COMMIT}/ext/standard/exec.c"
 grep -q '#ifdef RSA_SSLV23_PADDING' "php-src-backports-${SRC_COMMIT}/ext/openssl/openssl.c" \
   || { echo "::error::source lacks the OpenSSL 3 guard — wrong tarball?"; exit 1; }
 grep -q "#define PHP_VERSION \"${PHP_VERSION}\"" "php-src-backports-${SRC_COMMIT}/main/php_version.h" \
@@ -255,6 +262,8 @@ grep -q 'zend_mm_safe_error_ex' "php-src-backports-${SRC_COMMIT}/Zend/zend_alloc
   || { echo "::error::source lacks the CVE-2026-109618/109619 fix"; exit 1; }
 grep -q 'env_path_info && pilen > slen' "php-src-backports-${SRC_COMMIT}/sapi/cgi/cgi_main.c" \
   || { echo "::error::source lacks the 19 Nov 2026 fixes (GHSA-5j3f-64r7-f564)"; exit 1; }
+grep -q 'php_escape_shell_mb_has_syntax' "php-src-backports-${SRC_COMMIT}/ext/standard/exec.c" \
+  || { echo "::error::source lacks the 17 Dec 2026 fixes (GHSA-8w5p-3fr7-83xp)"; exit 1; }
 rm -rf "php-src-backports-${SRC_COMMIT}"
 
 # ─── Patch the source ────────────────────────────────────────────────────────
