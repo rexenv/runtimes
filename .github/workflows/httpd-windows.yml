@@ -104,7 +104,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          unzip -q "out/$AL_ZIP" -d al
+          # 7z, not unzip: windows-latest's Git bash stopped shipping unzip (php-windows.yml run
+          # 50591558179, 20 Dec 2026: "unzip: command not found"). 7-Zip is on the image.
+          7z x -y -bso0 -bsp0 -oal "out/$AL_ZIP"
           ROOT="$(cygpath -w "$PWD/al/Apache24")"
           ./al/Apache24/bin/httpd.exe -v | tr -d '\r'
           ./al/Apache24/bin/httpd.exe -v | tr -d '\r' | grep -q "Apache/$HTTPD_VERSION " || { echo "::error::httpd.exe is not $HTTPD_VERSION"; exit 1; }

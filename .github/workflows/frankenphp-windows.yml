@@ -89,7 +89,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          unzip -q "out/$ZIP" -d fp
+          # 7z, not unzip: windows-latest's Git bash stopped shipping unzip (php-windows.yml run
+          # 50591558179, 20 Dec 2026: "unzip: command not found"). 7-Zip is on the image.
+          7z x -y -bso0 -bsp0 -ofp "out/$ZIP"
           ./fp/frankenphp.exe version | tr -d '\r' | tee v.out
           grep -q "FrankenPHP $FP_VERSION PHP $PHP_EMBEDDED" v.out || { echo "::error::not FrankenPHP $FP_VERSION with PHP $PHP_EMBEDDED"; exit 1; }
           ./fp/frankenphp.exe php-cli -r 'echo PHP_VERSION;' | tr -d '\r' | tee php.out; echo
