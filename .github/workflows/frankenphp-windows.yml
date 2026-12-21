@@ -27,7 +27,7 @@ on:
       build_number:
         description: "Build number. NEVER reuse one — a re-mirror is the next number."
         required: true
-        default: "2"
+        default: "3"
       publish:
         description: "Publish a release. Off = run the gates only."
         type: boolean
@@ -39,11 +39,15 @@ permissions:
   attestations: write
 
 env:
-  FP_VERSION: "1.13.6"
-  PHP_EMBEDDED: "8.5.13"
+  FP_VERSION: "1.14.2"
+  PHP_EMBEDDED: "8.6.1"
   CADDY_TAG: "v2.11.9"
   ZIP: "frankenphp-windows-x86_64.zip"
-  ZIP_SHA256: "076c319a28b37a428b9c757ffa11b98dfc6ede42ec064c61629d279a2a9e5ad9"
+  # Upstream's windows.yaml rebuilds the latest release's zip EVERY DAY at 08:00 UTC from the
+  # same tag and re-uploads it with --clobber, so this digest holds for about a day: the
+  # 21 Dec 2026 08:13 UTC bytes (tag commit 8a98937b, PHP 8.6.1, read out of the exe). A
+  # publish after the next rebuild fails the digest check here and needs a fresh pin.
+  ZIP_SHA256: "d2ae54817369ff8486a81bdff93a060867dfc8b66ca7255968729bfc6c194cc6"
 
 jobs:
   fetch:
@@ -89,7 +93,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          unzip -q "out/$ZIP" -d fp
+          # 7z, not unzip: windows-latest's Git bash stopped shipping unzip (php-windows.yml run
+          # 50591558179, 20 Dec 2026: "unzip: command not found"). 7-Zip is on the image.
+          7z x -y -bso0 -bsp0 -ofp "out/$ZIP"
           ./fp/frankenphp.exe version | tr -d '\r' | tee v.out
           grep -q "FrankenPHP $FP_VERSION PHP $PHP_EMBEDDED" v.out || { echo "::error::not FrankenPHP $FP_VERSION with PHP $PHP_EMBEDDED"; exit 1; }
           ./fp/frankenphp.exe php-cli -r 'echo PHP_VERSION;' | tr -d '\r' | tee php.out; echo
