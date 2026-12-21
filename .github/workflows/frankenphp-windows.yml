@@ -43,7 +43,11 @@ env:
   PHP_EMBEDDED: "8.6.1"
   CADDY_TAG: "v2.11.9"
   ZIP: "frankenphp-windows-x86_64.zip"
-  ZIP_SHA256: "44193876ec92c250a7cbeee20e17de4f0a80836317ddba6b32f4168b649667c2"
+  # Upstream's windows.yaml rebuilds the latest release's zip EVERY DAY at 08:00 UTC from the
+  # same tag and re-uploads it with --clobber, so this digest holds for about a day: the
+  # 21 Dec 2026 08:13 UTC bytes (tag commit 8a98937b, PHP 8.6.1, read out of the exe). A
+  # publish after the next rebuild fails the digest check here and needs a fresh pin.
+  ZIP_SHA256: "d2ae54817369ff8486a81bdff93a060867dfc8b66ca7255968729bfc6c194cc6"
 
 jobs:
   fetch:
