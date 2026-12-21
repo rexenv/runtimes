@@ -22,12 +22,12 @@ permissions:
   attestations: write
 
 env:
-  FRANKENPHP_VERSION: "1.13.6"
+  FRANKENPHP_VERSION: "1.14.2"
   # Upstream's arm64 asset of the same release — what the x86_64 build is held to.
   # GitHub's own asset digest, equal to a full download and attested by upstream's
-  # static.yaml (v1.13.6, the asset as it stood on 1 Dec 2026 — upstream rebuilds it in place).
-  UPSTREAM_ARM64_URL: "https://github.com/php/frankenphp/releases/download/v1.13.6/frankenphp-mac-arm64"
-  UPSTREAM_ARM64_SHA256: "7548cb696349f6831f2a3b06da83fed33f3ba1eba0b202cf9baad3b7eed9253c"
+  # static.yaml (v1.14.2, the asset as it stood on 21 Dec 2026 — upstream rebuilds it in place).
+  UPSTREAM_ARM64_URL: "https://github.com/php/frankenphp/releases/download/v1.14.2/frankenphp-mac-arm64"
+  UPSTREAM_ARM64_SHA256: "8df0433d6f93c637c612cf82542819d2470f83f8dc3db4a98670f10bcc77a14b"
 
 jobs:
   build:
@@ -169,4 +169,4 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" out/* \
             --title "FrankenPHP ${FRANKENPHP_VERSION} for macOS x86_64 (build ${{ inputs.build_number }})" \
-            --notes "Upstream FrankenPHP v${FRANKENPHP_VERSION} (PHP 8.5.13, php.net's 19 Nov 2026 security release), built from its own build-static.sh at commit 67751387 for the one target upstream stopped publishing (Intel Mac). Held to upstream's arm64 asset of the same release: same version and PHP, no extension, internal function or Go module missing. \`spc-macos-x86_64\` is the pinned static-php-cli v3 nightly it was built with. Licences: \`licenses-frankenphp-${FRANKENPHP_VERSION}-mac-x86_64.tar.gz\`."
+            --notes "Upstream FrankenPHP v${FRANKENPHP_VERSION} (PHP 8.6.1, php.net's 17 Dec 2026 security release), built from its own build-static.sh at commit 8a98937b for the one target upstream stopped publishing (Intel Mac). Held to upstream's arm64 asset of the same release: same version and PHP, no extension, internal function or Go module missing. \`spc-macos-x86_64\` is the pinned static-php-cli v3 nightly it was built with. Licences: \`licenses-frankenphp-${FRANKENPHP_VERSION}-mac-x86_64.tar.gz\`."
