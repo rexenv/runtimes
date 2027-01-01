@@ -1,14 +1,14 @@
 {
-  "serial": 17,
-  "generatedAt": "2026-12-24T12:43:20Z",
+  "serial": 18,
+  "generatedAt": "2027-01-01T03:22:26Z",
   "release": {
-    "version": "0.9.10",
-    "url": "https://github.com/rexenv/rexenv/releases/download/v0.9.10/rexenv_0.9.10_arm64.deb",
-    "sha256": "86338ee24ef79d86f5cf09a880b6270e0cd504b9a5ee0500fdef31a8919489cc",
-    "sizeBytes": 17079194,
+    "version": "0.9.11",
+    "url": "https://github.com/rexenv/rexenv/releases/download/v0.9.11/rexenv_0.9.11_arm64.deb",
+    "sha256": "4f973be75357b47d7ebdc8b29f3cc8f60d99fca7816cd68762b0ff23889f3230",
+    "sizeBytes": 17168528,
     "minAppVersion": "",
     "minimumSystemVersion": "",
     "notes": "",
-    "publishedAt": "2026-12-24T12:28:15Z"
+    "publishedAt": "2026-12-31T18:42:48Z"
   }
 }
